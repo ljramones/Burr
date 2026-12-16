@@ -3,7 +3,7 @@ package org.dynamisengine.burr;
 /** Machine-readable details on a rejected tokenizer operation. Messages are for diagnosis. */
 public interface TokenizerFailure {
     enum Code {
-        INVALID_DEFINITION, UNSUPPORTED_RULE, INCOMPATIBLE_OPTIONS,
+        INVALID_DEFINITION, IDENTITY_MISMATCH, UNSUPPORTED_RULE, INCOMPATIBLE_OPTIONS,
         MALFORMED_INPUT, UNKNOWN_ID, LIMIT_EXCEEDED, INVALID_STREAM_STATE
     }
 

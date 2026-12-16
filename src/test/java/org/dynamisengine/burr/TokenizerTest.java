@@ -121,6 +121,22 @@ class TokenizerTest {
                 "gpt2", "llama-bpe", Map.of("normalizer.nfc", true), vocabulary, tokenTypes, new String[0], 128000, 128009));
     }
 
+    @Test void outputsBelongToTheCaller() {
+        int[] first = tokenizer.encode("A", EncodeOptions.RAW);
+        first[0] = 65;
+        byte[] byteA = tokenizer.tokenBytes(65, false);
+        byteA[0] = 90;
+        assertArrayEquals(new int[]{128000, 65}, tokenizer.encode("A", EncodeOptions.RAW));
+        assertArrayEquals(new byte[]{65}, tokenizer.tokenBytes(65, false));
+    }
+
+    @Test void identityIsCheckedBeforeReturningAPreparedTokenizer() {
+        var def = new TokenizerDefinition("gpt2", "llama-bpe", Map.of(), vocabulary, tokenTypes, new String[0], 128000, 128009);
+        assertEquals(tokenizer.definitionId(), Tokenizer.prepare(def, tokenizer.definitionId()).definitionId());
+        assertCode(TokenizerFailure.Code.IDENTITY_MISMATCH,
+                () -> Tokenizer.prepare(def, TokenizerDefinition.SCHEMA + ":" + "0".repeat(64)));
+    }
+
     private static Tokenizer prepare(String[] tokens, String[] merges) {
         return Tokenizer.prepare(new TokenizerDefinition("gpt2", "llama-bpe", Map.of(),
                 tokens, tokenTypes, merges, 128000, 128009));

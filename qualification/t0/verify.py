@@ -30,7 +30,7 @@ def blob(repo, revision, name):
     return subprocess.check_output(["git", "-C", repo, "show", f"{revision}:{name}"])
 
 
-def run(args, work):
+def prepare_inputs(args, work):
     commit = MANIFEST["ei_commit"]
     for name, expected in MANIFEST["ei_files"].items():
         content = blob(args.ei, commit, name)
@@ -54,6 +54,11 @@ def run(args, work):
         shutil.copyfile(work / "bench/fixtures" / name, work / name)
 
     cp = os.pathsep.join(map(str, (work, args.engine_jar.resolve(), args.kernels_jar.resolve())))
+    return cp
+
+
+def run(args, work):
+    cp = prepare_inputs(args, work)
     parity = work / "src/test/java" / PACKAGE.replace(".", "/") / "TokenizerParity.java"
     subprocess.run(["javac", "--release", "25", "-cp", cp, "-d", work, parity, HERE / "PromptParity.java"], check=True)
     subprocess.run([sys.executable, "-B", work / "src/test/tokenizer/verify.py", args.model, cp,

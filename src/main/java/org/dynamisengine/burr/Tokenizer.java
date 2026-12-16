@@ -43,6 +43,16 @@ public final class Tokenizer {
         return new Tokenizer(definition);
     }
 
+    /** Prepare a tokenizer only if its full schema-qualified identity matches the caller's pin. */
+    public static Tokenizer prepare(TokenizerDefinition definition, String expectedDefinitionId) {
+        if (expectedDefinitionId == null) throw new InvalidArgument(INCOMPATIBLE_OPTIONS, "Missing expected identity");
+        Tokenizer tokenizer = prepare(definition);
+        if (!tokenizer.definitionId().equals(expectedDefinitionId)) {
+            throw new InvalidArgument(IDENTITY_MISMATCH, "Tokenizer definition differs from the supplied identity");
+        }
+        return tokenizer;
+    }
+
     /** Versioned digest of the effective definition. Independent of per-call options. */
     public String definitionId() { return TokenizerDefinition.SCHEMA + ":" + definitionDigest; }
 
@@ -57,7 +67,10 @@ public final class Tokenizer {
         for (int i=0; i<tokens.length; i++) {
             String value=tokens[i];
             if (value.isEmpty() || tokenIds.put(value,i)!=null) throw new InvalidArgument(INVALID_DEFINITION, TOKEN_INDEX, i, "Duplicate vocabulary piece");
-            if (types[i]==CONTROL) special.add(value);
+            if (types[i] == CONTROL) {
+                if (special.size() == 256) throw new InvalidArgument(LIMIT_EXCEEDED, TOKEN_INDEX, i, "Too many controls");
+                special.add(value);
+            }
             else if (types[i] == NORMAL) {
                 for (int j = 0; j < value.length(); j++) {
                     char c = value.charAt(j);
@@ -82,7 +95,6 @@ public final class Tokenizer {
             mergedIds[rank]=requiredNormal(a+b);
         }
         special.sort(Comparator.comparingInt(String::length).reversed());
-        if (special.size() > 256) throw new InvalidArgument(LIMIT_EXCEEDED, "Too many controls for this profile");
         definitionDigest = definition.identity();
         controls=Pattern.compile(String.join("|",special.stream().map(Pattern::quote).toList()));
     }

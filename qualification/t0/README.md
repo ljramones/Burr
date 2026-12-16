@@ -16,12 +16,12 @@ Claude’s EI session owns 5x, beginning with an independent untimed CPU replay 
 Use JDK 25, Python 3.11+ and Git. Supply the two repositories with the manifest commits available locally, the released engine and kernels jars, the original GGUF, the runner fixture directory and the pinned native build directory containing `tools/` and `build-manifest.json`. EI’s `oracle/build.py` at the pinned revision builds the native tools. The test loads only vocabulary on CPU, and creates temporary working files.
 
 ```sh
-mvn clean verify
+./mvnw clean verify
 python3 -B qualification/t0/verify.py \
   --ei "$EI_REPO" --gpu "$DYNAMISGPU_REPO" \
   --model "$EXPRESSO_GGUF" --fixtures "$EXPRESSO_FIXTURES" \
   --engine-jar "$EI_JAR" --kernels-jar "$KERNELS_JAR" --oracle "$ORACLE_DIR" \
-  --candidate target/burr-0.1.0-SNAPSHOT.jar --report target/qualification.json
+  --candidate target/burr-0.1.0.jar --report target/qualification.json
 ```
 
 Omit `--candidate` and `--report` for historical EI alone. With the candidate, the verifier uses an EI-side exporter to prepare caller data and launches Burr in a second JVM with only the candidate jar and the test client. It regenerates reference rows, checks every token piece in both modes and exercises both ledgers. The independent identity calculation uses the native classifier.
@@ -45,3 +45,16 @@ The Step 10 short source is the first 40,000 Unicode code points of a two-docume
 The baseline accepts `gpt2/llama-bpe`, 128,256 ordered vocabulary entries and ggml types 1 (normal) and 3 (control). It resolves BOS 128000, EOS/EOT 128009 and EOG IDs 128001, 128008 and 128009 on this checkpoint. BOS and space cleanup default on. EOS/SEP insertion, a space prefix, extra-whitespace removal, NFC, lowercasing and accent stripping default off. Other values for those flags are unsupported.
 
 Ordinary encoding rejects unpaired UTF-16 surrogates. It uses the native character ranges, the byte alphabet, ranked BPE pairs and the leftmost equal-rank merge. The explicit BOS option also applies to empty input or text starting with a literal BOS. Special recognition matches controls longest first. Byte pieces may be partial UTF-8. Full decode joins bytes, replaces malformed or incomplete UTF-8 and applies the checkpoint’s ordered punctuation and contraction cleanup. EI bounds file reads and array sizes; Burr additionally caps caller-supplied definitions. [Scalar contract](../scalar/README.md)
+
+## Prepare the two T0.4 timing processes
+
+Run the following outside a timing window with an unused host-local output directory. Preparation verifies hashes, slices the original UTF-8 at the byte boundaries of the pinned ledger and independently re-encodes those slices. Both depths must match exactly. The 32K measurement includes the two encodes and assembly of their ordered IDs.
+
+```sh
+python3 -B qualification/t0/prepare-timing.py \
+  --ei "$EI_REPO" --gpu "$DYNAMISGPU_REPO" --model "$EXPRESSO_GGUF" \
+  --fixtures "$EXPRESSO_FIXTURES" --engine-jar "$EI_JAR" --kernels-jar "$KERNELS_JAR" \
+  --out "$TIMING_INPUTS"
+```
+
+The resulting private `workloads.json` supplies the two argv arrays for the host’s declared protocol-v2 timing window. Use a fresh process per measurement after the host's cooldown and idle checks. Each process loads the verified EI model vocabulary, prompt and ledger before starting its clock. It reports nanoseconds for full encoding and verifies the result after stopping the clock. Keep model load, prefill, warm-up, GPU work and source reconstruction outside the measured interval. Bind the resulting samples to the host-window record.

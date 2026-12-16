@@ -13,6 +13,7 @@ import static org.dynamisengine.burr.TokenizerFailure.Code.*;
 
 /** Caller-supplied model data. Instances snapshot all ordered arrays at construction. */
 public final class TokenizerDefinition {
+    public static final String PROFILE = "gpt2/llama-bpe";
     public static final String SCHEMA = "burr.llama31-bpe.v1";
     private static final int VOCABULARY_SIZE = 128_256;
     private static final int MAX_MERGES = 1_000_000;
@@ -57,24 +58,25 @@ public final class TokenizerDefinition {
         this.merges = merges.clone();
         this.bos = bos;
         this.eos = eos;
-        long count = validateText(this.vocabulary, 0);
-        validateText(this.merges, count);
+        long count = validateText(this.vocabulary, 0, TokenizerFailure.Unit.TOKEN_INDEX);
+        validateText(this.merges, count, TokenizerFailure.Unit.MERGE_RANK);
     }
 
-    private static long validateText(String[] entries, long total) {
-        for (String entry : entries) {
+    private static long validateText(String[] entries, long total, TokenizerFailure.Unit unit) {
+        for (int index = 0; index < entries.length; index++) {
+            String entry = entries[index];
             if (entry == null || entry.isEmpty()) {
-                throw new InvalidArgument(INVALID_DEFINITION, "Missing definition entry");
+                throw new InvalidArgument(INVALID_DEFINITION, unit, index, "Missing definition entry");
             }
             total += entry.length();
             if (entry.length() > MAX_ENTRY_CHARS || total > MAX_TOTAL_CHARS) {
-                throw new InvalidArgument(LIMIT_EXCEEDED, "Definition exceeds text limit");
+                throw new InvalidArgument(LIMIT_EXCEEDED, unit, index, "Definition exceeds text limit");
             }
             for (int i = 0; i < entry.length(); i++) {
                 if (Character.isSurrogate(entry.charAt(i))) {
                     if (!Character.isHighSurrogate(entry.charAt(i)) || ++i == entry.length()
                             || !Character.isLowSurrogate(entry.charAt(i))) {
-                        throw new InvalidArgument(INVALID_DEFINITION, "Malformed UTF-16 in definition");
+                        throw new InvalidArgument(INVALID_DEFINITION, unit, index, "Malformed UTF-16 in definition");
                     }
                 }
             }
