@@ -26,7 +26,7 @@ All integers are big-endian 32-bit values. Text is strict UTF-8 preceded by its 
 3. The vocabulary count, then each length-prefixed piece and token type, in ID order.
 4. The merge count, then each length-prefixed merge string in rank order.
 
-Read `TokenizerDefinition.SCHEMA`, `tokenizer.definitionDigest()` and the loaded `Tokenizer.libraryVersion()` for the EI fixture. The identity calculation hashes the effective data independently of the GGUF key order. The Python qualification client computes the expected digest separately using the native classifier and exported model data. [Pinned checkpoint vector](identity-vector.json)
+A caller with a training or deployment pin can use `Tokenizer.prepare(definition, expectedDefinitionId)`. A mismatch raises `IDENTITY_MISMATCH` before a tokenizer escapes. Read `TokenizerDefinition.SCHEMA`, `tokenizer.definitionDigest()` and the loaded `Tokenizer.libraryVersion()` for the EI fixture. The identity calculation hashes the effective data independently of the GGUF key order. The Python qualification client computes the expected digest separately using the native classifier and exported model data. [Pinned checkpoint vector](identity-vector.json)
 
 ## Qualification boundary
 

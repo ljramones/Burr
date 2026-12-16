@@ -1,5 +1,11 @@
 {
   "definition_id": "burr.llama31-bpe.v1:18dce9a168352b6fb4fbcd86a0a0355b68b3488f16db6a889e3c70370594d3e3",
   "model_sha256": "667b0c1932bc6ffc593ed1d03f895bf2dc8dc6df21db3042284a6f4416b06a29",
-  "native_classifier_commit": "1579b02545274244eb159d204218d8dfab37baf0"
+  "native_classifier_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+  "variants": {
+    "swapped_ids": "burr.llama31-bpe.v1:c10bc1f051a3fccd02d57f5ef35400e3b15f915678a2378094a18ca7d6fd7f74",
+    "swapped_controls": "burr.llama31-bpe.v1:83dbb70091313c18d7d0a394286aff801fe2751dfa29831266c4857b76b9e199",
+    "swapped_ranks": "burr.llama31-bpe.v1:d9e4265979fd42b6da32a45be4ca42a0733baa057690eb348a02d2f466dbb8c4",
+    "altered_range": "burr.llama31-bpe.v1:b024b1c8f946539b4930261700f08c777e6e5d04f20014051814d9efa6cddec8"
+  }
 }

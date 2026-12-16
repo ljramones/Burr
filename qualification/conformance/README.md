@@ -14,3 +14,15 @@ cmp expected.tsv burr-suite/expected.tsv
 ```
 
 Extract the conformance jar in a temporary directory before using those commands. The generator verifies the original native row digest before producing portable hashes. The checkpoint and native receipt hashes are in `burr-suite/oracle-receipt.json`. Use the repository’s T0 verifier for fresh three-way qualification. Keep replay and newly generated native comparisons distinct in EI evidence.
+
+### Rebuild the native reference without EI
+
+Use a clean local llama.cpp checkout at the commit above, Clang, CMake and Ninja. Build the shared libraries using:
+
+```sh
+cmake -S "$LLAMA_SOURCE" -B "$LLAMA_BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_NATIVE=ON -DGGML_BACKEND_DL=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF
+cmake --build "$LLAMA_BUILD" --target llama
+python3 -B regenerate/regenerate.py --llama-source "$LLAMA_SOURCE" --lib-dir "$LLAMA_BUILD/bin" --model "$EXPRESSO_GGUF" --receipt burr-suite/oracle-receipt.json --ranges-digest c7037e23ff2afc2229e8892c94f4c6de4e81023d16116eed0d0c6e93c10b85ad
+```
+
+The CPU-only helper rebuilds the oracle and classifier, loads vocabulary without model layers, regenerates all synthetic cases and compares rows, byte pieces, EOG flags and classifier values with the pinned results. Run it from the extracted bundle. Fresh raw outputs are temporary. In the source checkout the helper lives under `qualification/oracle/` and the frozen receipt under `qualification/t0/`.
