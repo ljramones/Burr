@@ -8,6 +8,12 @@ Run `./mvnw clean verify` with JDK 25 to build the runtime and run the JUnit 5 t
 
 The candidate accepts caller-supplied Llama 3.1 tokenizer data, encodes text, decodes bytes and streams committed IDs. The 0.1.0 release candidate is staged locally. See the [Java API and usage example](qualification/scalar/README.md), [implementation status](docs/implementation/STATUS.md), [release evidence](qualification/releases/0.1.0/README.md) and [portable conformance suite](qualification/conformance/README.md).
 
+## Java 25 performance
+
+Burr targets competitive CPU tokenization with exact ordered IDs. Use primitive storage and bounded worker-owned scratch in hot paths. Keep a portable scalar path and isolate optional Vector API kernels. Verify the same inputs on both paths, including mixed Unicode, control policy changes and short tails. Record allocations, retained memory and which path actually ran. Require independent confirmation of workload benefits before adoption.
+
+The [Java 25 comparison](docs/evaluation/Burr-M4-Benchmark-Process.md#java-25-comparison) evaluates the qualified reference, optimized scalar and vectorized encoders in `bench/evaluation/java25/`. Follow the shared host procedure for all evaluation work.
+
 ## Project concept
 
 Read the [current concept](docs/concept/Burr-Concept.md) or the [original draft 0.1 PDF](docs/concept/Burr-Concept.pdf).

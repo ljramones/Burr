@@ -3,6 +3,7 @@
   "date": "2026-12-16",
   "commission": "Burr-M4-Evaluation.md",
   "addendum": "Burr-M4-Evaluation-Addendum-01.md",
+  "reliability_addendum": "Burr-M4-Evaluation-Addendum-02.md",
   "type": "research planning inventory",
   "instructions": [
     "Use only on the authorized local M4 Max. This inventory supplies no approvals, benchmark results, verified pins or local hashes.",
@@ -276,6 +277,32 @@
       "definition_id": "llama31-frozen",
       "inventory_status": "pending-local-verification",
       "parent_candidate_id": "burr-full",
+      "kind": "local-variant"
+    },
+    {
+      "candidate_id": "burr-java25-scalar",
+      "display_name": "Burr Optimized Scalar",
+      "studies": ["E2", "E3"],
+      "role": "Combined primitive storage and scalar classification trial",
+      "origin_hint": "Local Burr experiment",
+      "source_links": ["https://github.com/ljramones/Burr"],
+      "local_check": "Pin the research classes and reference JAR. Record per-worker scratch, allocations, peak RSS, output ownership and fallback coverage.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "parent_candidate_id": "burr-full",
+      "kind": "local-variant"
+    },
+    {
+      "candidate_id": "burr-java25-vector",
+      "display_name": "Burr Vectorized",
+      "studies": ["E2", "E3"],
+      "role": "Isolate Vector API classification against the optimized scalar encoder",
+      "origin_hint": "Local Burr experiment",
+      "source_links": ["https://github.com/ljramones/Burr", "https://openjdk.org/jeps/508"],
+      "local_check": "Use the same research classes and inputs as the scalar trial. Verify the resolved module, lane count, accelerated points, mixed blocks, tails and reference fallbacks.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "parent_candidate_id": "burr-java25-scalar",
       "kind": "local-variant"
     },
     {
