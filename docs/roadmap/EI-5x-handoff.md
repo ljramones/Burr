@@ -40,4 +40,6 @@ EI branch `p5x/burr-adapter`, commit `122bdfce2fd563a792fa8c0a62582f9f65f9865d`,
 | `branch-cpu-tests-1.log` | `eb60ff1cc3a4d883835f480591a78e2dca38f29b4d54f219c2bff32e42cfb34f` |
 | `tokenizer-parity-adapter.log` | `bb06b8267e1917c36f5341efc4e58e6e5577b3ba3d1a18a77dbb9efcd6645d3b` |
 
+At `122bdfc` the checkpoint test calls `LedgerCheck.require` and checks the length of the returned prompt. The capture driver still reads saved IDs. To qualify A, C and E, pass the verified prompt directly into the text-driven capture’s `session.prefill`, use its corresponding 128 verified continuation IDs and record their digests with each outcome. Inject a wrong text-path ID and assert that prefill was never invoked. Keep the saved-ID control available.
+
 Burr adopted `Automatic-Module-Name: org.dynamisengine.burr`. At T3, pin the published bundle in EI’s `.github/scripts/install-bundles.sh`, verify all six archives in an empty repository and run the released suite through the real adapter. For Gate D, test a supported definition with the wrong expected identity as well as a wrong library version. Burr exposes `Tokenizer.prepare(definition, expectedDefinitionId)`. The full EI suite, four live capture comparisons, timing and the adoption decision remain open. [Burr package record](../../qualification/releases/0.1.0/README.md)
