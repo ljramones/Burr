@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>org.dynamisengine</groupId>
     <artifactId>burr</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -20,6 +20,14 @@
     <build>
         <plugins>
             <plugin>
+                <artifactId>maven-clean-plugin</artifactId>
+                <version>3.2.0</version>
+            </plugin>
+            <plugin>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.3.1</version>
+            </plugin>
+            <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.4</version>
             </plugin>
@@ -31,7 +39,10 @@
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.4.2</version>
                 <configuration>
-                    <archive><manifest><addDefaultImplementationEntries>true</addDefaultImplementationEntries></manifest></archive>
+                    <archive>
+                        <manifest><addDefaultImplementationEntries>true</addDefaultImplementationEntries></manifest>
+                        <manifestEntries><Automatic-Module-Name>org.dynamisengine.burr</Automatic-Module-Name></manifestEntries>
+                    </archive>
                 </configuration>
             </plugin>
         </plugins>
