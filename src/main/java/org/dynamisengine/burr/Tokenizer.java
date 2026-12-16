@@ -7,11 +7,13 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.regex.Pattern;
 
 import static org.dynamisengine.burr.Llama3CharacterClasses.*;
+import static org.dynamisengine.burr.TokenizerFailure.Code.*;
+import static org.dynamisengine.burr.TokenizerFailure.Unit.*;
 
 /** Immutable CPU tokenizer for the qualified Llama 3.1 byte-level BPE profile.
  * Scalar implementation adapted from ExpressoInference v0.3.0. */
@@ -30,14 +32,15 @@ public final class Tokenizer {
     private final String definitionDigest;
 
     /** The loaded jar's manifest version. A loose class directory can have no version. */
-    public static java.util.Optional<String> libraryVersion() {
-        return java.util.Optional.ofNullable(Tokenizer.class.getPackage().getImplementationVersion());
+    public static Optional<String> libraryVersion() {
+        return Optional.ofNullable(Tokenizer.class.getPackage().getImplementationVersion());
     }
 
     public String definitionDigest() { return definitionDigest; }
 
     public static Tokenizer prepare(TokenizerDefinition definition) {
-        return new Tokenizer(Objects.requireNonNull(definition));
+        if (definition == null) throw new InvalidArgument(INVALID_DEFINITION, "Missing tokenizer definition");
+        return new Tokenizer(definition);
     }
 
     /** Versioned digest of the effective definition. Independent of per-call options. */
@@ -53,45 +56,45 @@ public final class Tokenizer {
         var special=new ArrayList<String>();
         for (int i=0; i<tokens.length; i++) {
             String value=tokens[i];
-            if (value.isEmpty() || tokenIds.put(value,i)!=null) throw new IllegalArgumentException("Invalid vocabulary piece "+i);
+            if (value.isEmpty() || tokenIds.put(value,i)!=null) throw new InvalidArgument(INVALID_DEFINITION, TOKEN_INDEX, i, "Duplicate vocabulary piece");
             if (types[i]==CONTROL) special.add(value);
             else if (types[i] == NORMAL) {
                 for (int j = 0; j < value.length(); j++) {
                     char c = value.charAt(j);
                     if (c >= CHAR_BYTES.length || CHAR_BYTES[c] < 0) {
-                        throw new IllegalArgumentException("Malformed byte-level token at ID " + i);
+                        throw new InvalidArgument(INVALID_DEFINITION, TOKEN_INDEX, i, "Malformed byte-level token");
                     }
                 }
-            } else throw new IllegalArgumentException("Unsupported token type at ID " + i);
+            } else throw new InvalidArgument(UNSUPPORTED_RULE, TOKEN_INDEX, i, "Unsupported token type");
         }
         this.bos=requiredControl("<|begin_of_text|>"); this.eos=eos;
         endOfText=requiredControl("<|end_of_text|>"); endOfMessage=requiredControl("<|eom_id|>"); endOfTurn=requiredControl("<|eot_id|>");
-        if (this.bos!=bos || eos!=endOfTurn) throw new IllegalArgumentException("Unexpected Llama 3.1 BOS/EOS metadata");
+        if (this.bos!=bos || eos!=endOfTurn) throw new InvalidArgument(INVALID_DEFINITION, "Unexpected Llama 3.1 BOS/EOS metadata");
         for (int b=0; b<256; b++) byteIds[b]=requiredNormal(String.valueOf(BYTE_CHARS[b]));
         mergeRanks=HashMap.newHashMap(merges.length);
         mergedIds=new int[merges.length];
         for (int rank=0; rank<merges.length; rank++) {
             String merge=merges[rank]; int space=merge.indexOf(' ');
-            if (space<=0 || space!=merge.lastIndexOf(' ') || space==merge.length()-1) throw new IllegalArgumentException("Malformed merge "+rank);
+            if (space<=0 || space!=merge.lastIndexOf(' ') || space==merge.length()-1) throw new InvalidArgument(INVALID_DEFINITION, MERGE_RANK, rank, "Malformed merge");
             String a=merge.substring(0,space), b=merge.substring(space+1);
             long key=pair(requiredNormal(a),requiredNormal(b));
-            if (mergeRanks.put(key,rank)!=null) throw new IllegalArgumentException("Duplicate merge "+rank);
+            if (mergeRanks.put(key,rank)!=null) throw new InvalidArgument(INVALID_DEFINITION, MERGE_RANK, rank, "Duplicate merge");
             mergedIds[rank]=requiredNormal(a+b);
         }
         special.sort(Comparator.comparingInt(String::length).reversed());
-        if (special.size() > 256) throw new IllegalArgumentException("Too many controls for this profile");
+        if (special.size() > 256) throw new InvalidArgument(LIMIT_EXCEEDED, "Too many controls for this profile");
         definitionDigest = definition.identity();
         controls=Pattern.compile(String.join("|",special.stream().map(Pattern::quote).toList()));
     }
 
     private int requiredControl(String text) {
         Integer id=tokenIds.get(text);
-        if (id==null || types[id]!=CONTROL) throw new IllegalArgumentException("Missing required control token");
+        if (id==null || types[id]!=CONTROL) throw new InvalidArgument(INVALID_DEFINITION, "Missing required control token");
         return id;
     }
     private int requiredNormal(String text) {
         Integer id=tokenIds.get(text);
-        if (id==null || types[id]!=NORMAL) throw new IllegalArgumentException("Unresolved byte-level vocabulary component");
+        if (id==null || types[id]!=NORMAL) throw new InvalidArgument(INVALID_DEFINITION, "Unresolved byte-level vocabulary component");
         return id;
     }
 
@@ -99,14 +102,14 @@ public final class Tokenizer {
     public int eosTokenId() { return eos; }
     public int vocabularySize() { return tokens.length; }
     public boolean isEndOfGeneration(int token) {
-        Objects.checkIndex(token,tokens.length);
+        if (token < 0 || token >= tokens.length) throw new UnknownId(0);
         return token==endOfText || token==endOfMessage || token==endOfTurn;
     }
 
     /** Encode Unicode scalar text. A requested BOS is prepended even if the text starts with a literal BOS. */
     public int[] encode(String text, EncodeOptions options) {
-        Objects.requireNonNull(options);
-        Objects.requireNonNull(text);
+        if (options == null) throw new InvalidArgument(INCOMPATIBLE_OPTIONS, "Missing encode options");
+        if (text == null) throw new InvalidArgument(MALFORMED_INPUT, "Missing input text");
         var output=new ArrayList<Integer>();
         if (options.addBos()) output.add(bos);
         int start=0;
@@ -124,13 +127,17 @@ public final class Tokenizer {
 
     /** Raw bytes for a vocabulary item. A token may contain just part of a UTF-8 code point. */
     public byte[] tokenBytes(int token, boolean renderSpecial) {
-        Objects.checkIndex(token,tokens.length);
+        return tokenBytesAt(token, renderSpecial, 0);
+    }
+
+    byte[] tokenBytesAt(int token, boolean renderSpecial, long position) {
+        if (token < 0 || token >= tokens.length) throw new UnknownId(position);
         String piece=tokens[token];
         if (types[token]==CONTROL) return renderSpecial ? piece.getBytes(StandardCharsets.UTF_8) : new byte[0];
         byte[] bytes=new byte[piece.length()];
         for (int j=0; j<bytes.length; j++) {
             char c=piece.charAt(j);
-            if (c>=CHAR_BYTES.length || CHAR_BYTES[c]<0) throw new IllegalArgumentException("Malformed byte-level token "+token);
+            if (c>=CHAR_BYTES.length || CHAR_BYTES[c]<0) throw new InvalidArgument(INVALID_DEFINITION, "Malformed byte-level token "+token);
             bytes[j]=(byte)CHAR_BYTES[c];
         }
         return bytes;
@@ -144,7 +151,8 @@ public final class Tokenizer {
     /** Decode with the checkpoint's native punctuation/contraction cleanup. Incomplete UTF-8 is replaced with U+FFFD. Use tokenBytes for verbatim output. */
     public String decode(int[] ids, boolean renderSpecial) {
         var bytes=new ByteArrayOutputStream();
-        for (int id:ids) bytes.writeBytes(tokenBytes(id,renderSpecial));
+        if (ids == null) throw new InvalidArgument(MALFORMED_INPUT, "Missing token sequence");
+        for (int i = 0; i < ids.length; i++) bytes.writeBytes(tokenBytesAt(ids[i], renderSpecial, i));
         return bytes.toString(StandardCharsets.UTF_8)
                 .replace(" .",".").replace(" ?","?").replace(" !","!").replace(" ,",",")
                 .replace(" ' ","'").replace(" 'm","'m").replace(" 's","'s").replace(" 've","'ve").replace(" 're","'re");
@@ -155,7 +163,10 @@ public final class Tokenizer {
         int[] cps=text.substring(first,last).codePoints().toArray();
         int[] kinds=new int[cps.length];
         for (int i=0; i<cps.length; i++) {
-            if (cps[i]>=0xd800 && cps[i]<=0xdfff) throw new IllegalArgumentException("Unpaired UTF-16 surrogate");
+            if (cps[i] >= 0xd800 && cps[i] <= 0xdfff) {
+                int index = text.offsetByCodePoints(first, i);
+                throw new InvalidArgument(MALFORMED_INPUT, UTF16_INDEX, index, "Unpaired UTF-16 surrogate");
+            }
             kinds[i]=Llama3CharacterClasses.of(cps[i]);
         }
         int offset=first;

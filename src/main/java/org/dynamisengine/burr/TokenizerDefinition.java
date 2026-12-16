@@ -9,7 +9,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Map;
-import java.util.Objects;
+import static org.dynamisengine.burr.TokenizerFailure.Code.*;
 
 /** Caller-supplied model data. Instances snapshot all ordered arrays at construction. */
 public final class TokenizerDefinition {
@@ -36,16 +36,21 @@ public final class TokenizerDefinition {
     public TokenizerDefinition(String model, String preTokenizer, Map<String, Boolean> flags,
                                String[] vocabulary, int[] tokenTypes, String[] merges, int bos, int eos) {
         if (!"gpt2".equals(model) || !"llama-bpe".equals(preTokenizer)) {
-            throw new IllegalArgumentException("Unsupported tokenizer profile");
+            throw new InvalidArgument(UNSUPPORTED_RULE, "Unsupported tokenizer profile");
         }
-        for (var flag : Objects.requireNonNull(flags).entrySet()) {
+        if (flags == null || vocabulary == null || tokenTypes == null || merges == null) {
+            throw new InvalidArgument(INVALID_DEFINITION, "Missing definition data");
+        }
+        for (var flag : flags.entrySet()) {
             if (flag.getKey() == null || flag.getValue() == null || !flag.getValue().equals(FLAGS.get(flag.getKey()))) {
-                throw new IllegalArgumentException("Unsupported tokenizer setting");
+                throw new InvalidArgument(UNSUPPORTED_RULE, "Unsupported tokenizer setting");
             }
         }
-        if (vocabulary.length != VOCABULARY_SIZE || tokenTypes.length != VOCABULARY_SIZE
-                || merges.length > MAX_MERGES) {
-            throw new IllegalArgumentException("Invalid definition dimensions");
+        if (vocabulary.length != VOCABULARY_SIZE || tokenTypes.length != VOCABULARY_SIZE) {
+            throw new InvalidArgument(INVALID_DEFINITION, "Invalid definition dimensions");
+        }
+        if (merges.length > MAX_MERGES) {
+            throw new InvalidArgument(LIMIT_EXCEEDED, "Too many merge rules");
         }
         this.vocabulary = vocabulary.clone();
         this.tokenTypes = tokenTypes.clone();
@@ -58,16 +63,18 @@ public final class TokenizerDefinition {
 
     private static long validateText(String[] entries, long total) {
         for (String entry : entries) {
-            if (entry == null || entry.isEmpty() || entry.length() > MAX_ENTRY_CHARS) {
-                throw new IllegalArgumentException("Invalid definition entry length");
+            if (entry == null || entry.isEmpty()) {
+                throw new InvalidArgument(INVALID_DEFINITION, "Missing definition entry");
             }
             total += entry.length();
-            if (total > MAX_TOTAL_CHARS) throw new IllegalArgumentException("Definition exceeds text limit");
+            if (entry.length() > MAX_ENTRY_CHARS || total > MAX_TOTAL_CHARS) {
+                throw new InvalidArgument(LIMIT_EXCEEDED, "Definition exceeds text limit");
+            }
             for (int i = 0; i < entry.length(); i++) {
                 if (Character.isSurrogate(entry.charAt(i))) {
                     if (!Character.isHighSurrogate(entry.charAt(i)) || ++i == entry.length()
                             || !Character.isLowSurrogate(entry.charAt(i))) {
-                        throw new IllegalArgumentException("Malformed UTF-16 in definition");
+                        throw new InvalidArgument(INVALID_DEFINITION, "Malformed UTF-16 in definition");
                     }
                 }
             }

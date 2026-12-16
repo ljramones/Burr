@@ -1,6 +1,6 @@
 # Standalone candidate
 
-Build with JDK 25 and Maven using `mvn clean verify`. The development artifact is `org.dynamisengine:burr:0.1.0-SNAPSHOT`. It has zero production dependencies. The proposed first immutable coordinates are `org.dynamisengine:burr:0.1.0`, subject to the T3 decision.
+Build with JDK 25 and Maven using `./mvnw clean verify`. The staged candidate uses `org.dynamisengine:burr:0.1.0` and has zero production dependencies. Publication requires the T3 decision.
 
 ## Caller contract
 
@@ -31,3 +31,18 @@ Read `TokenizerDefinition.SCHEMA`, `tokenizer.definitionDigest()` and the loaded
 ## Qualification boundary
 
 The software suite uses a synthetic byte vocabulary for fast tests. The host suite compares the packaged runtime directly with new llama.cpp outputs and the original ledgers. It checks partial UTF-8, control rendering, empty input, stream closure, chunk boundaries, caller mutation, shared use and changed definitions. Use the [host verification command](../t0/README.md). The runtime jar is a development candidate. Formal T2 and T3 closure require the reviewed contract, versioned conformance bundle, sealed evidence and release decision.
+
+## Handling failures
+
+Catch the usual Java argument, index or state exception. Its `TokenizerFailure` interface identifies the stable code, zero-based position and unit. A position of `-1` with unit `NONE` means the operation has no single offending index. Invalid text identifies a UTF-16 index in the complete input. Invalid IDs in a batch identify a token index, accumulated across successful writes for a stream. Error messages omit prompt and vocabulary text.
+
+```java
+try {
+    tokenizer.encode(input, options);
+} catch (RuntimeException ex) {
+    if (ex instanceof TokenizerFailure failure) {
+        recordFailure(failure.code(), failure.unit(), failure.position());
+    }
+    throw ex;
+}
+```

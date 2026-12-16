@@ -20,6 +20,7 @@ public final class StreamDecoder {
     private final String[] tails = new String[FROM.length];
     private byte[] pending = new byte[0];
     private boolean closed;
+    private long tokenIndex;
 
     StreamDecoder(Tokenizer tokenizer, boolean renderSpecial) {
         this.tokenizer = tokenizer;
@@ -32,7 +33,10 @@ public final class StreamDecoder {
         try {
             var bytes = new ByteArrayOutputStream();
             bytes.writeBytes(pending);
-            for (int id : committedIds) bytes.writeBytes(tokenizer.tokenBytes(id, renderSpecial));
+            if (committedIds == null) {
+                throw new InvalidArgument(TokenizerFailure.Code.MALFORMED_INPUT, "Missing committed IDs");
+            }
+            for (int id : committedIds) bytes.writeBytes(tokenizer.tokenBytesAt(id, renderSpecial, tokenIndex++));
             return emit(bytes.toByteArray(), false);
         } catch (RuntimeException failure) {
             close();
@@ -61,7 +65,7 @@ public final class StreamDecoder {
     }
 
     private void requireOpen() {
-        if (closed) throw new IllegalStateException("Decoder is closed");
+        if (closed) throw new ClosedDecoder();
     }
 
     private String emit(byte[] bytes, boolean finish) {

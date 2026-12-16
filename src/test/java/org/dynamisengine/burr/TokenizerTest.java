@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TokenizerTest {
     private static Tokenizer tokenizer;
+    private static String[] vocabulary;
+    private static int[] tokenTypes;
 
     @BeforeAll static void prepareByteVocabulary() {
         String[] tokens = new String[128256];
@@ -26,6 +28,8 @@ class TokenizerTest {
             tokens[ids[i]] = names[i];
             types[ids[i]] = 3;
         }
+        vocabulary = tokens;
+        tokenTypes = types;
         tokenizer = Tokenizer.prepare(new TokenizerDefinition("gpt2", "llama-bpe", Map.of(),
                 tokens, types, new String[0], ids[0], ids[3]));
     }
@@ -83,5 +87,47 @@ class TokenizerTest {
                 "gpt2", "llama-bpe", Map.of("clean_spaces", false), new String[0], new int[0], new String[0], 0, 0));
         assertThrows(IllegalArgumentException.class, () -> new TokenizerDefinition(
                 "gpt2", "llama-bpe", Map.of(), new String[0], new int[0], new String[0], 0, 0));
+    }
+
+    @Test void errorsCarryStableCodesAndPositions() {
+        String prefix = "🚀<|begin_of_text|>";
+        Throwable failure = assertThrows(IllegalArgumentException.class,
+                () -> tokenizer.encode(prefix + "\ud800", new EncodeOptions(false, true)));
+        var error = assertInstanceOf(TokenizerFailure.class, failure);
+        assertEquals(TokenizerFailure.Code.MALFORMED_INPUT, error.code());
+        assertEquals(TokenizerFailure.Unit.UTF16_INDEX, error.unit());
+        assertEquals(prefix.length(), error.position());
+        var stream = tokenizer.newDecoder(false);
+        stream.accept(1, 2);
+        error = assertInstanceOf(TokenizerFailure.class, assertThrows(IndexOutOfBoundsException.class,
+                () -> stream.accept(3, 128256)));
+        assertEquals(TokenizerFailure.Code.UNKNOWN_ID, error.code());
+        assertEquals(TokenizerFailure.Unit.TOKEN_INDEX, error.unit());
+        assertEquals(3, error.position());
+        assertCode(TokenizerFailure.Code.INVALID_STREAM_STATE, stream::finish);
+        assertCode(TokenizerFailure.Code.INCOMPATIBLE_OPTIONS, () -> tokenizer.encode("hi", null));
+    }
+
+    @Test void definitionBoundsAndInconsistentDataAreRejected() {
+        String[] overlength = vocabulary.clone();
+        overlength[2] = "x".repeat(4097);
+        assertCode(TokenizerFailure.Code.LIMIT_EXCEEDED, () -> prepare(overlength, new String[0]));
+        assertCode(TokenizerFailure.Code.LIMIT_EXCEEDED, () -> prepare(vocabulary, new String[1_000_001]));
+        String[] duplicate = vocabulary.clone();
+        duplicate[1] = duplicate[0];
+        assertCode(TokenizerFailure.Code.INVALID_DEFINITION, () -> prepare(duplicate, new String[0]));
+        assertCode(TokenizerFailure.Code.INVALID_DEFINITION, () -> prepare(vocabulary, new String[]{"ab"}));
+        assertCode(TokenizerFailure.Code.UNSUPPORTED_RULE, () -> new TokenizerDefinition(
+                "gpt2", "llama-bpe", Map.of("normalizer.nfc", true), vocabulary, tokenTypes, new String[0], 128000, 128009));
+    }
+
+    private static Tokenizer prepare(String[] tokens, String[] merges) {
+        return Tokenizer.prepare(new TokenizerDefinition("gpt2", "llama-bpe", Map.of(),
+                tokens, tokenTypes, merges, 128000, 128009));
+    }
+
+    private static void assertCode(TokenizerFailure.Code code, org.junit.jupiter.api.function.Executable call) {
+        var exception = assertThrows(RuntimeException.class, call);
+        assertEquals(code, assertInstanceOf(TokenizerFailure.class, exception).code());
     }
 }
