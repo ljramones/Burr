@@ -6,6 +6,7 @@
     <version>0.1.0</version>
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
+        <burr.source.revision>development</burr.source.revision>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.build.outputTimestamp>2026-12-16T00:00:00Z</project.build.outputTimestamp>
     </properties>
@@ -41,7 +42,10 @@
                 <configuration>
                     <archive>
                         <manifest><addDefaultImplementationEntries>true</addDefaultImplementationEntries></manifest>
-                        <manifestEntries><Automatic-Module-Name>org.dynamisengine.burr</Automatic-Module-Name></manifestEntries>
+                        <manifestEntries>
+                            <Automatic-Module-Name>org.dynamisengine.burr</Automatic-Module-Name>
+                            <Burr-Source-Revision>${burr.source.revision}</Burr-Source-Revision>
+                        </manifestEntries>
                     </archive>
                 </configuration>
             </plugin>

@@ -138,10 +138,18 @@ public final class ScalarParity {
         }
     }
 
+    static Tokenizer readTokenizer(Path dir) throws Exception {
+        return Tokenizer.prepare(Input.read(dir.resolve("definition.bin")).definition(Map.of()));
+    }
+
     public static void main(String[] args) throws Exception {
         Path dir = Path.of(args[0]);
         Input data = Input.read(dir.resolve("definition.bin"));
         var tokenizer = Tokenizer.prepare(data.definition(Map.of()));
+        if (args.length == 2 && args[1].equals("--check-classifier")) {
+            checkOracle(tokenizer, dir);
+            return;
+        }
         check(tokenizer.definitionId().equals(args[1]), "independent definition identity");
         check(TokenizerDefinition.SCHEMA.equals("burr.llama31-bpe.v1"), "receipt schema");
         check(tokenizer.definitionDigest().equals(args[1].split(":", 2)[1]), "receipt definition digest");
@@ -149,6 +157,17 @@ public final class ScalarParity {
         checkOracle(tokenizer, dir);
         checkPrompts(tokenizer, dir);
         var explicit = data.definition(Map.of("clean_spaces", true, "add_eos_token", false, "add_bos_token", true));
+        // Exchange two ordinary control spellings while preserving BOS/EOS roles.
+        String firstControl = data.tokens[128002];
+        String otherControl = data.tokens[128003];
+        data.tokens[128002] = otherControl;
+        data.tokens[128003] = firstControl;
+        var remapped = Tokenizer.prepare(data.definition(Map.of()));
+        check(!remapped.definitionId().equals(tokenizer.definitionId()), "changed control mapping");
+        var recognize = new EncodeOptions(false, true);
+        expectMismatch(tokenizer.encode(firstControl, recognize), remapped.encode(firstControl, recognize), 0, "control mapping");
+        data.tokens[128002] = firstControl;
+        data.tokens[128003] = otherControl;
         String saved = data.tokens[0];
         data.tokens[0] = data.tokens[1];
         data.tokens[1] = saved;

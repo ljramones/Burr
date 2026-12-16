@@ -62,7 +62,8 @@ def run(args, work):
     subprocess.run(["java", "-cp", cp, PACKAGE + ".PromptParity", args.model, work], check=True)
     if args.candidate:
         qualify = runpy.run_path(str(HERE.parent / "scalar/verify.py"))["qualify"]
-        report = qualify(work, args.model, args.oracle, args.candidate, cp)
+        report = qualify(work, args.model, args.oracle, args.candidate, cp,
+                         getattr(args, "suite", None), getattr(args, "version", None), getattr(args, "revision", None))
         if args.report:
             args.report.write_text(json.dumps(report, indent=2) + "\n")
     print(f"Verified {len(MANIFEST['capture_files'])} existing capture files across four depth/mode combinations.")
