@@ -27,3 +27,17 @@ Read these Git blobs from DynamisGPU commit `0d7c7f56d110a87d6f38ae1d2201b4c1f2b
 4. **Observe the adapter.** Assert all IDs against the ledgers. At the actual EI prefill boundary compare the first 4,096 or 32,768. Bind the following 128 teacher-forced IDs to that same verified sequence. A disposable wrong ID must fail at its index before model execution. Keep the saved-ID benchmark as an independent check.
 
 Both the released EI jar and the standalone Burr candidate reproduced these ledgers on CPU. Gates A–E still require the consuming EI candidate. Gate C compares four live outputs individually, at 4K and 32K in default and fast exact modes. [Baseline manifest](../../qualification/t0/manifest.json) · [Reproduction instructions](../../qualification/t0/README.md)
+
+## EI results returned on 16 December 2026
+
+Claude independently reconstructed both ledgers with EI v0.3.0. All 4,224 and 32,896 IDs matched, including each 128-ID continuation. Changing ID 32,767 failed at that index before model execution.
+
+EI branch `p5x/burr-adapter`, commit `122bdfce2fd563a792fa8c0a62582f9f65f9865d`, used snapshot jar SHA-256 `da60ce7c26004a7cfccf41f83456d85b66ce5576b2e64918fcd8c8b599de3685` from its isolated Maven repository. All 18 CPU tests passed. EI’s llama.cpp comparison through the adapter matched 2,660 encodes, 5,320 decodes and 128,256 pieces per display mode. EI retains its existing API, character table and test sources through the release handoff.
+
+| EI evidence file held by the maintainer | SHA-256 |
+| --- | --- |
+| `gate-a-ei-0.3.0/result.txt` | `afdc69b90b923a35bec552b180563549534a3a6ffcd19c0a6c8ef64484a7ce67` |
+| `branch-cpu-tests-1.log` | `eb60ff1cc3a4d883835f480591a78e2dca38f29b4d54f219c2bff32e42cfb34f` |
+| `tokenizer-parity-adapter.log` | `bb06b8267e1917c36f5341efc4e58e6e5577b3ba3d1a18a77dbb9efcd6645d3b` |
+
+Burr adopted `Automatic-Module-Name: org.dynamisengine.burr`. At T3, pin the published bundle in EI’s `.github/scripts/install-bundles.sh`, verify all six archives in an empty repository and run the released suite through the real adapter. For Gate D, test a supported definition with the wrong expected identity as well as a wrong library version. Burr exposes `Tokenizer.prepare(definition, expectedDefinitionId)`. The full EI suite, four live capture comparisons, timing and the adoption decision remain open. [Burr package record](../../qualification/releases/0.1.0/README.md)

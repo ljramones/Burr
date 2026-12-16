@@ -30,7 +30,7 @@ A caller with a training or deployment pin can use `Tokenizer.prepare(definition
 
 ## Qualification boundary
 
-The software suite uses a synthetic byte vocabulary for fast tests. The host suite compares the packaged runtime directly with new llama.cpp outputs and the original ledgers. It checks partial UTF-8, control rendering, empty input, stream closure, chunk boundaries, caller mutation, shared use and changed definitions. Use the [host verification command](../t0/README.md). The runtime jar is a development candidate. Formal T2 and T3 closure require the reviewed contract, versioned conformance bundle, sealed evidence and release decision.
+The software suite uses a synthetic byte vocabulary for fast tests. The host suite compares the packaged runtime directly with new llama.cpp outputs and the original ledgers. It checks partial UTF-8, control rendering, empty input, stream closure, chunk boundaries, caller mutation, shared use and changed definitions. The 0.1.0 staged jars passed fresh native comparison, packaged replay and standalone Maven consumption. Publication awaits Larry’s release decision. [Release evidence and commands](../releases/0.1.0/README.md)
 
 ## Handling failures
 

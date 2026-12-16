@@ -1,0 +1,16 @@
+{
+  "source_commit": "dd58e7885a6511bd92e77fe58eac11b5e7bacd76",
+  "coordinates": "org.dynamisengine:burr:0.1.0",
+  "sha256": {
+    "burr-0.1.0.jar": "a27bd38f113a500183d53a5506b68a82712686d3f8ff7f2da7923d47dd7d88d0",
+    "burr-0.1.0-conformance.jar": "cfb707411c291b4dba65e778ebdf7a7576f02e54c6a929f77c34e9b3eb990735",
+    "burr-0.1.0-maven.zip": "32ccabd05b37f6970ca77bb275178468d271632363e8372a3076c1c349880e55"
+  },
+  "clean_builds": 2,
+  "runtime_modules": [
+    "java.base"
+  ],
+  "home_path_check": "passed",
+  "release_leak_scan": "passed",
+  "leak_scanner_sha256": "3875cc513105c563a857d43f1b459eb998706d6626026817bf06728e68419568"
+}

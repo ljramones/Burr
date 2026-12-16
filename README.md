@@ -4,9 +4,9 @@ Burr is a standalone Java 25 library in development for encoding text into token
 
 ## Build and verify
 
-Run `mvn clean verify` with JDK 25 to build the CPU-only tokenizer and run its software tests. The development jar is `target/burr-0.1.0-SNAPSHOT.jar`. The runtime and tests are under `src/main/java/` and `src/test/java/`.
+Run `./mvnw clean verify` with JDK 25 to build the runtime and run the JUnit 5 tests. Once Maven has cached the build dependencies, `./mvnw -o clean verify` repeats the build offline. The development build produces `target/burr-0.1.0.jar`. Java sources use four spaces and tests use names such as `TokenizerTest.java` under `src/test/java/`. The build has no configured formatter.
 
-The candidate accepts caller-supplied Llama 3.1 tokenizer data, encodes text, decodes bytes and streams committed IDs. For the public API and usage example, see the [scalar contract](qualification/scalar/README.md). To reproduce the checkpoint and native oracle comparisons on the fixture host, see the [T0 baseline](qualification/t0/README.md).
+The candidate accepts caller-supplied Llama 3.1 tokenizer data, encodes text, decodes bytes and streams committed IDs. The 0.1.0 release candidate is staged locally. See the [Java API and usage example](qualification/scalar/README.md), [implementation status](docs/implementation/STATUS.md), [release evidence](qualification/releases/0.1.0/README.md) and [portable conformance suite](qualification/conformance/README.md).
 
 ## Project concept
 
