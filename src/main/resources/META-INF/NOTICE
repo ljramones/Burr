@@ -1,0 +1,7 @@
+Burr's scalar Llama 3.1 tokenizer and character classifier are adapted from
+ExpressoInference v0.3.0, commit ae37c7cc4b3620c92195bcd4c35e4eb3373221f5,
+under the Apache License 2.0. The adaptation separates tokenizer preparation
+from GGUF loading and adds validation and definition identity.
+
+Classifier data was generated using llama.cpp (MIT), checked against commit
+1579b02545274244eb159d204218d8dfab37baf0. See the adjacent licenses directory.

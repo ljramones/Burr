@@ -1,0 +1,19 @@
+{
+  "environment": {
+    "java": "openjdk 25.0.4 2026-07-21 LTS",
+    "python": "3.15.3",
+    "machine": "arm64"
+  },
+  "stream_comparisons": "every oracle row in both display modes; single-ID and seeded chunkings; all splits up to 16 IDs",
+  "definition_id": "burr.llama31-bpe.v1:18dce9a168352b6fb4fbcd86a0a0355b68b3488f16db6a889e3c70370594d3e3",
+  "jar_sha256": "da60ce7c26004a7cfccf41f83456d85b66ce5576b2e64918fcd8c8b599de3685",
+  "oracle_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+  "oracle_rows_sha256": "31999faaa9ec3335ccf08dc7a710fd5a95282ecd9b81e182dbbf471eb315bde9",
+  "encode_comparisons": 2660,
+  "decode_comparisons": 5320,
+  "pieces_per_mode": 128256,
+  "ledger_lengths": [
+    4224,
+    32896
+  ]
+}
