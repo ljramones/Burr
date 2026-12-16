@@ -105,6 +105,8 @@ Bind the candidate commit, Java version, definition identity, reference revision
 | Evidence | Reference manifest, test bundle version and hash, fresh parity report, negative controls and comparison procedure. |
 | Handoff | EI adapter mapping, version discovery, receipt field decision, compatibility expectations and owner of any follow-up. |
 
+Build the same candidate twice from clean directories. Require byte-identical release archives and identical SHA256SUMS. Scan the tracked source and unpacked release for home-directory paths and run the release leak scan. Record tool versions and results with the release packet.
+
 Use one immutable version. Do not expose a moving branch, snapshot dependency or local build path as the input to 5x. A release candidate can be checked in isolation before publication.
 
 ### T3.2 Obtain Larry's release decision
@@ -125,7 +127,7 @@ Burr can finish this stage independently of EI. Any later fix needs a new approv
 
 ### 5x.1 Reconcile and pin
 
-Compare the target engine with T0. If EI has changed tokenization, metadata interpretation or fixtures, qualify the delta first. Pin the exact published Burr artifact and conformance bundle in EI. Check the packaged dependency as well as the development classpath.
+Compare the target engine with T0. If EI has changed tokenization, metadata interpretation or fixtures, qualify the delta first. Pin the exact published Burr Maven bundle by SHA-256 in EI’s `.github/scripts/install-bundles.sh` and pin the conformance bundle. Exercise the consumer install from an empty Maven repository. Record each archive and checksum, including the EI bundle when qualifying the complete six-bundle installation. Check the packaged dependency as well as the development classpath.
 
 ### 5x.2 Replace the implementation once
 
@@ -138,7 +140,7 @@ Compare the target engine with T0. If EI has changed tokenization, metadata inte
 
 ### 5x.3 Establish receipt evidence
 
-Retain the existing tokenizer digest and its semantics. Record the actual Burr version beside DynamisMLKernels and DynamisGPU. Where necessary, add a distinct schema-qualified definition digest. Bind the loaded artifact to the build manifest and prove that a mismatched pin is detected.
+Keep the EI record component `tokenizerDigest` and its existing text key `tokenizer.sha256`. The agreed additional record components are `tokenizerDefinitionSchema`, `tokenizerDefinitionDigest` and `tokenizerLibraryVersion`. Compare each field against its own expected value. See the [EI handoff and Gate A recipe](EI-5x-handoff.md). Record the actual Burr version beside DynamisMLKernels and DynamisGPU. Where necessary, add a distinct schema-qualified definition digest. Bind the loaded artifact to the build manifest and prove that a mismatched pin is detected.
 
 If the complete receipt ships in 5b-1, 5x must supply and test the identity fields through a focused fixture. The full stream receipt and replay remain 5b-1 responsibilities. This avoids a dependency cycle.
 
@@ -146,7 +148,7 @@ If the complete receipt ships in 5b-1, 5x must supply and test the identity fiel
 
 ## Gate. Close 5x before starting 5b-1
 
-Keep one immutable candidate throughout the decision. Run CPU comparisons first. Use the approved M4 Max and the shared GPU lock for live numerical evidence. Record a blocked hardware check as open.
+Keep one immutable candidate throughout the decision. Run CPU comparisons first. Schedule T0.4 timing and Gate C with Larry’s go and an idle CI GPU lane on the approved M4 Max. Use measurement protocol v2 for timing and hold the shared GPU lock throughout each live capture. Record a blocked hardware check as open.
 
 | Check | Required result |
 | --- | --- |

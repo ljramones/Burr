@@ -122,13 +122,13 @@ EI decides when a generated token is committed. Burr's decoder can retain incomp
 
 Keep mutable request state separate from the shared definition. Consumers control its lifetime. Barista must keep any memoized prompt text or token sequences isolated across users.
 
-## 6. When would extraction be worthwhile?
+## 6. Adoption sequence
 
-> Extract Burr when a real NNJava workload and a real EI checkpoint need the same tokenizer behaviour, and both products can demonstrate that sharing it preserves their existing results.
+> The first required consumer is EI. Complete Burr T0 through T3, then qualify EI Phase 5x before 5b-1. NNJava adoption and later optimization follow independently. Both consumers retain their exactness and independence requirements.
 
 ### A narrow first candidate
 
-Start the discussion with the Llama 3 byte-pair encoding (BPE) path already used by EI. Ask whether NNJava can use that same definition for a representative training or fine-tuning example. WordPiece, Unigram and learning new vocabularies are possible extensions. Each would need its own compatibility evidence.
+Start with the Llama 3 byte-pair encoding (BPE) path already used by EI. At T4, check the same definition on a representative NNJava training or fine-tuning example. WordPiece, Unigram and learning new vocabularies are possible extensions. Each would need its own compatibility evidence.
 
 ### Evidence for a decision
 
@@ -143,6 +143,6 @@ Start the discussion with the Llama 3 byte-pair encoding (BPE) path already used
 
 For NNJava, measure corpus throughput, allocations and peak memory with repeated and varied text. For EI, separate tokenization from rendering and prefill. Measure the remaining cost on real prefix-cache hits and misses at 4K and 32K.
 
-EI Phases 5 and 6 can clarify the common requirements. Phase 7 provides the prefix-reuse use case. Phase 7b is the point to judge further speed work against measured latency. These are opportunities to revisit Burr. No EI phase depends on extracting it.
+EI Phases 5 and 6 can clarify additional profile requirements. Phase 7 provides the prefix-reuse use case. Phase 7b is the point to judge further speed work against measured latency. The [phased roadmap](../roadmap/Burr-Roadmap.md) defines the release and integration gates.
 
 Keep any future extraction separate from optimization so that a change in output or performance has a clear cause.
