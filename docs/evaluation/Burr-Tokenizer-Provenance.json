@@ -1,0 +1,519 @@
+{
+  "format": "burr.tokenizer-provenance-starter/1",
+  "date": "2026-12-16",
+  "commission": "Burr-M4-Evaluation.md",
+  "addendum": "Burr-M4-Evaluation-Addendum-01.md",
+  "type": "research planning inventory",
+  "instructions": [
+    "Use only on the authorized local M4 Max. This inventory supplies no approvals, benchmark results, verified pins or local hashes.",
+    "Seeds describe intended scope and provide discovery leads. Confirm each source, license and exact artifact locally. Follow the parent commission for priorities, cases and the timing window.",
+    "Create a record per distinct candidate, route, build and tokenizer profile. Give extra variants unique IDs. Keep the definition and the actual implementation separate. The definition seed is not an executable.",
+    "The templates are illustrative JSON records. Replace null placeholders with evidence or document field-specific reasons in gaps. Preserve unavailable, deferred and failed candidates in the inventory.",
+    "Freeze completed records as UTF-8 files. Hash the stored bytes with SHA-256 using lowercase hex. Keep record hashes and mutable results outside the bytes being hashed. Link reused definitions by digest.",
+    "Keep FORMAT.md input hashes common across implementations. Bind actual candidate record hashes, execution settings, workload and protocol to the frozen comparison manifest. Use its SHA-256 as cell_sha256 for paired timing.",
+    "Keep private paths, raw texts, full ID sequences, private datasets, credentials and model contents out of public reports.",
+    "For the frozen definition record itself, omit the shared definition hash to avoid self-reference. For each Llama arm, link the shared definition by hash and separately record the definitions and mappings actually loaded. Use E4-specific report links for three-way vocabulary comparisons."
+  ],
+  "seeds": [
+    {
+      "candidate_id": "llama31-frozen",
+      "display_name": "Llama 3.1 8B Instruct · frozen tokenizer",
+      "studies": [
+        "E0",
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "role": "Shared definition and E4 reference vocabulary",
+      "origin_hint": "Meta, Llama 3.1 family",
+      "source_links": [
+        "https://github.com/meta-llama/llama-models/blob/main/models/llama3/tokenizer.py",
+        "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct"
+      ],
+      "local_check": "Identify the approved local Q4_K_M GGUF publisher, converter, source revision and file hash separately from the original Meta definition. The code link is guidance only.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "kind": "definition"
+    },
+    {
+      "candidate_id": "llama-cpp-native",
+      "display_name": "llama.cpp",
+      "studies": [
+        "E0",
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "role": "Native ID and timing reference, frozen E4 encoder",
+      "origin_hint": "ggml-org and llama.cpp contributors",
+      "source_links": [
+        "https://github.com/ggml-org/llama.cpp"
+      ],
+      "local_check": "Pin the actual native parity harness, executable and linked libraries. Cross-check original EI CSVs before scoring. If another encoder supplies the frozen E4 baseline, name that route explicitly.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "kind": "implementation"
+    },
+    {
+      "candidate_id": "ei-historical",
+      "display_name": "ExpressoInference LlamaTokenizer",
+      "studies": [
+        "E0"
+      ],
+      "role": "Historical control if available",
+      "origin_hint": "ljramones / ExpressoInference",
+      "source_links": [
+        "https://github.com/ljramones/ExpressoInference"
+      ],
+      "local_check": "Locate the Java implementation from before Burr adoption. Verify that it does not delegate to Burr.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "kind": "implementation"
+    },
+    {
+      "candidate_id": "burr-full",
+      "display_name": "Burr full encoding",
+      "studies": [
+        "E0",
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "role": "Java baseline",
+      "origin_hint": "ljramones / Burr",
+      "source_links": [
+        "https://github.com/ljramones/Burr"
+      ],
+      "local_check": "Check the actual JAR and code. 0.1.0 and dd58e78 are checkpoint leads only. Distinguish staged and released artifacts.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "kind": "implementation"
+    },
+    {
+      "candidate_id": "jtokkit-java",
+      "display_name": "JTokkit",
+      "studies": [
+        "E0",
+        "E1",
+        "E3"
+      ],
+      "role": "Java comparison, full re-encode",
+      "origin_hint": "Knuddels GmbH and JTokkit contributors",
+      "source_links": [
+        "https://github.com/knuddelsgmbh/jtokkit",
+        "https://central.sonatype.com/artifact/com.knuddels/jtokkit"
+      ],
+      "local_check": "Pin com.knuddels:jtokkit and hash the loaded JAR. Verify custom BPE parameters, Java regex, byte keys, control handling and output ownership.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "package_hint": "com.knuddels:jtokkit",
+      "license_hint": "MIT",
+      "kind": "implementation"
+    },
+    {
+      "candidate_id": "tiktoken-python",
+      "display_name": "tiktoken",
+      "studies": [
+        "E0",
+        "E1",
+        "E3"
+      ],
+      "role": "Python binding and Rust core, full re-encode",
+      "origin_hint": "OpenAI and tiktoken contributors",
+      "source_links": [
+        "https://github.com/openai/tiktoken",
+        "https://pypi.org/project/tiktoken/",
+        "https://github.com/openai/tiktoken/blob/main/tiktoken/core.py"
+      ],
+      "local_check": "Pin Python, distribution, loaded package and native extension. Check custom Llama ranks, split pattern and control policy. A direct Rust implementation would require a separate record.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "package_hint": "PyPI tiktoken",
+      "license_hint": "MIT",
+      "kind": "implementation"
+    },
+    {
+      "candidate_id": "hf-tokenizers",
+      "display_name": "Hugging Face Tokenizers",
+      "studies": [
+        "E2",
+        "E3"
+      ],
+      "role": "External comparison",
+      "origin_hint": "Hugging Face and Tokenizers contributors",
+      "source_links": [
+        "https://github.com/huggingface/tokenizers",
+        "https://huggingface.co/blog/tokenizers-v1-release"
+      ],
+      "local_check": "Identify the v1 build and binding actually used. Record internal pools and any differences in text splitting or ID mapping.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "kind": "implementation"
+    },
+    {
+      "candidate_id": "gigatoken",
+      "display_name": "Gigatoken",
+      "studies": [
+        "E3"
+      ],
+      "role": "Ordered corpus comparison",
+      "origin_hint": "Marcel Rød and Gigatoken contributors",
+      "source_links": [
+        "https://github.com/marcelroed/gigatoken"
+      ],
+      "local_check": "Verify actual library or CLI path, worker budget, file-read boundary and document isolation.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "kind": "implementation"
+    },
+    {
+      "candidate_id": "burr-restart",
+      "display_name": "Burr restart at proven boundary",
+      "studies": [
+        "E1"
+      ],
+      "role": "Burr research variant",
+      "origin_hint": "Local Burr experiment",
+      "source_links": [
+        "https://github.com/ljramones/Burr"
+      ],
+      "local_check": "Document the boundary proof, fallback and output materialization.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "parent_candidate_id": "burr-full",
+      "kind": "local-variant"
+    },
+    {
+      "candidate_id": "burr-widen",
+      "display_name": "Burr widening repair",
+      "studies": [
+        "E1"
+      ],
+      "role": "Burr research variant",
+      "origin_hint": "Local Burr experiment",
+      "source_links": [
+        "https://github.com/ljramones/Burr",
+        "https://arxiv.org/abs/2610.19801",
+        "https://arxiv.org/abs/2607.29678",
+        "https://github.com/asu-idi/toktier"
+      ],
+      "local_check": "Credit Zhenyu Zhang and Zhichao Cao for Delta Tokenizer and TokTier. Register any upstream run separately.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "parent_candidate_id": "burr-full",
+      "kind": "local-variant"
+    },
+    {
+      "candidate_id": "burr-whole-piece",
+      "display_name": "Burr whole-piece lookup",
+      "studies": [
+        "E2"
+      ],
+      "role": "Burr research variant",
+      "origin_hint": "Local Burr experiment",
+      "source_links": [
+        "https://github.com/ljramones/Burr",
+        "https://huggingface.co/blog/tokenizers-v1-release",
+        "https://github.com/ggml-org/llama.cpp/blob/master/src/llama-vocab.cpp"
+      ],
+      "local_check": "Check whether the baseline already uses this shortcut. Document the actual change.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "parent_candidate_id": "burr-full",
+      "kind": "local-variant"
+    },
+    {
+      "candidate_id": "burr-short-scan",
+      "display_name": "Burr short-piece scan versus heap",
+      "studies": [
+        "E2"
+      ],
+      "role": "Burr research variant",
+      "origin_hint": "Local Burr experiment",
+      "source_links": [
+        "https://github.com/ljramones/Burr",
+        "https://huggingface.co/blog/tokenizers-v1-release"
+      ],
+      "local_check": "Pin the cutoff and fallback. If the heap control differs from full Burr, register a distinct control.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "parent_candidate_id": "burr-full",
+      "kind": "local-variant"
+    },
+    {
+      "candidate_id": "burr-pair-table",
+      "display_name": "Burr compact common-pair table",
+      "studies": [
+        "E2"
+      ],
+      "role": "Burr research variant",
+      "origin_hint": "Local Burr experiment",
+      "source_links": [
+        "https://github.com/ljramones/Burr",
+        "https://huggingface.co/blog/tokenizers-v1-release"
+      ],
+      "local_check": "Record the table generator, inputs, limits and table hash.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "parent_candidate_id": "burr-full",
+      "kind": "local-variant"
+    },
+    {
+      "candidate_id": "burr-ascii",
+      "display_name": "Burr ASCII splitting fast path",
+      "studies": [
+        "E2"
+      ],
+      "role": "Burr research variant",
+      "origin_hint": "Local Burr experiment",
+      "source_links": [
+        "https://github.com/ljramones/Burr",
+        "https://huggingface.co/blog/tokenizers-v1-release"
+      ],
+      "local_check": "Document eligibility, Unicode fallback and splitting rule identity.",
+      "definition_id": "llama31-frozen",
+      "inventory_status": "pending-local-verification",
+      "parent_candidate_id": "burr-full",
+      "kind": "local-variant"
+    },
+    {
+      "candidate_id": "bpe-local",
+      "display_name": "Locally fitted ordinary byte BPE",
+      "studies": [
+        "E4"
+      ],
+      "role": "Matched training control",
+      "origin_hint": "Local fit. Sennrich, Haddow and Birch provide historical NLP background.",
+      "source_links": [
+        "https://aclanthology.org/P16-1162/"
+      ],
+      "local_check": "Record the actual trainer and local training provenance. The paper is historical context only.",
+      "definition_id": "bpe-local-vocab",
+      "inventory_status": "pending-local-verification",
+      "kind": "trained-tokenizer"
+    },
+    {
+      "candidate_id": "superbpe-local",
+      "display_name": "Locally fitted SuperBPE",
+      "studies": [
+        "E4"
+      ],
+      "role": "Experimental vocabulary",
+      "origin_hint": "Local fit using the SuperBPE method of Alisa Liu, Jonathan Hayase and coauthors",
+      "source_links": [
+        "https://superbpe.github.io/",
+        "https://arxiv.org/abs/2503.13423"
+      ],
+      "local_check": "Record the actual trainer, matching conditions and transition rule. Cite any additional trainer implementation or acceleration technique actually used.",
+      "definition_id": "superbpe-local-vocab",
+      "inventory_status": "pending-local-verification",
+      "kind": "trained-tokenizer"
+    },
+    {
+      "candidate_id": "blt-deferred",
+      "display_name": "Byte Latent Transformer",
+      "studies": [
+        "E5"
+      ],
+      "role": "Deferred model architecture",
+      "origin_hint": "Artidoro Pagnoni and coauthors, Meta research",
+      "source_links": [
+        "https://github.com/facebookresearch/blt",
+        "https://arxiv.org/abs/2412.09871"
+      ],
+      "local_check": "Inventory only. Requires its own NNJava authorization and model-level evaluation.",
+      "definition_id": null,
+      "inventory_status": "deferred",
+      "kind": "model-study"
+    }
+  ],
+  "record_template": {
+    "format": "burr.tokenizer-record/1",
+    "candidate_id": null,
+    "display_name": null,
+    "kind": null,
+    "role": null,
+    "route": null,
+    "parent_candidate_id": null,
+    "change_summary": null,
+    "trace_status": null,
+    "studies": [],
+    "origin": {
+      "author_or_organization": null,
+      "canonical_repository": null,
+      "implementation_kind": null,
+      "method_credit": null,
+      "method_sources": [],
+      "code_reuse_and_source_paths": null
+    },
+    "source": {
+      "release_or_unreleased": null,
+      "tag": null,
+      "full_commit": null,
+      "patch_sha256": null,
+      "retrieved_from": null,
+      "retrieved_utc": null,
+      "binary_source_link_evidence": null,
+      "license_at_revision": null,
+      "license_and_notice_ref": null
+    },
+    "software": {
+      "artifacts": [
+        {
+          "role": null,
+          "package_coordinate": null,
+          "filename": null,
+          "version": null,
+          "source_url": null,
+          "sha256": null,
+          "loaded_identity_evidence": null
+        }
+      ],
+      "dependency_lock_sha256": null,
+      "adapter_revision": null,
+      "adapter_sha256": null,
+      "build_command": null,
+      "compiler_version": null,
+      "build_flags": null,
+      "runtime_versions": null,
+      "runtime_flags": null,
+      "architecture": null,
+      "invocation": null
+    },
+    "definition": {
+      "definition_id": null,
+      "shared_definition_record_sha256": null,
+      "model_family": null,
+      "model_revision": null,
+      "upstream_source_url": null,
+      "distribution_publisher": null,
+      "conversion_revision": null,
+      "conversion_procedure": null,
+      "model_terms_ref": null,
+      "tokenizer_terms_ref": null,
+      "gguf_sha256": null,
+      "vocabulary_file_sha256": null,
+      "vocabulary_size": null,
+      "ordered_id_bytes_sha256": null,
+      "merges_or_ranks_sha256": null,
+      "split_pattern_and_flags": null,
+      "unicode_version": null,
+      "normalization": null,
+      "special_id_map_sha256": null,
+      "defaults": null,
+      "effective_definition_schema": null,
+      "effective_definition_sha256": null,
+      "ei_digest_schema": null,
+      "ei_digest": null
+    },
+    "training_if_used": {
+      "trainer_source": null,
+      "trainer_commit": null,
+      "trainer_artifact_sha256": null,
+      "corpus_origin": null,
+      "terms_and_permitted_use": null,
+      "train_manifest_sha256": null,
+      "dev_manifest_sha256": null,
+      "holdout_manifest_sha256": null,
+      "seed": null,
+      "order": null,
+      "base_alphabet": null,
+      "control_id_budget": null,
+      "vocabulary_budget": null,
+      "settings_sha256": null,
+      "transition_rule": null,
+      "learned_artifact_sha256": null
+    },
+    "gaps": [
+      {
+        "field": null,
+        "reason": null,
+        "evidence_ref": null
+      }
+    ]
+  },
+  "comparison_manifest_template": {
+    "format": "burr.tokenizer-comparison/1",
+    "study": null,
+    "workload": null,
+    "host_manifest_sha256": null,
+    "protocol_revision": null,
+    "protocol_sha256": null,
+    "workload_manifest_sha256": null,
+    "case_input_hashes_sha256": null,
+    "common_profile_id": null,
+    "case_policies_sha256": null,
+    "authorized_spans_sha256": null,
+    "preparation_and_byte_handling": null,
+    "seed": null,
+    "run_order": null,
+    "planned_blocks": null,
+    "exclusions": null,
+    "arms": [
+      {
+        "arm": "A",
+        "candidate_id": null,
+        "record_sha256": null,
+        "options_and_control_policy_sha256": null,
+        "external_workers": null,
+        "internal_threads": null,
+        "total_cpu_budget": null,
+        "cache_state": null,
+        "output_ownership": null,
+        "timed_operation": null
+      },
+      {
+        "arm": "B",
+        "candidate_id": null,
+        "record_sha256": null,
+        "options_and_control_policy_sha256": null,
+        "external_workers": null,
+        "internal_threads": null,
+        "total_cpu_budget": null,
+        "cache_state": null,
+        "output_ownership": null,
+        "timed_operation": null
+      }
+    ]
+  },
+  "result_index_entry_template": {
+    "format": "burr.tokenizer-result/1",
+    "study": null,
+    "workload": null,
+    "candidate_id": null,
+    "record_sha256": null,
+    "reference_record_sha256": null,
+    "comparison_manifest_sha256": null,
+    "cell_sha256": null,
+    "disposition": null,
+    "status_reason": null,
+    "parity": {
+      "claim_scope": null,
+      "expected_cases": null,
+      "passed_before_warmup": null,
+      "passed_after_warmup": null,
+      "ordered_ids": null,
+      "control_positions": null,
+      "byte_recovery": null,
+      "exclusions": null,
+      "first_mismatch_case": null,
+      "first_mismatch_position": null,
+      "reason": null,
+      "evidence_sha256": null
+    },
+    "results": {
+      "raw_samples_sha256": null,
+      "score_command": null,
+      "score_output_sha256": null,
+      "metric": null,
+      "paired_ratio": null,
+      "absolute_saving_us": null,
+      "uncertainty": null,
+      "memory": null,
+      "report_ref": null,
+      "recommendation": null
+    }
+  }
+}
