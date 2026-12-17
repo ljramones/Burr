@@ -158,9 +158,9 @@ public final class Tokenizer {
                 text, options);
     }
 
-    /** Room for one short piece per eight characters, from 16 to 8,192. */
+    /** Room for one short piece per 64 characters, from 16 to 8,192. Only pieces that are not one token need it. */
     private static int recentBits(int length) {
-        return Math.clamp(32 - Integer.numberOfLeadingZeros(length >>> 3), 4, 13);
+        return Math.clamp(32 - Integer.numberOfLeadingZeros(length >>> 6), 4, 13);
     }
 
     /** Encode with the given packed encoder, or with the reference when it is null. */

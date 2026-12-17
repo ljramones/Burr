@@ -179,6 +179,54 @@ class EncoderTest {
         }
     }
 
+    /** More pieces than may wait, with equal ones before and after the queue empties, in tables that keep few of them. */
+    @Test void waitingPiecesKeepTheirPlaces() {
+        var encodings = encodings();
+        var random = new Random(31);
+        String letters = "etaoinshrdlu";
+        for (int round = 0; round < 60; round++) {
+            var words = new String[round % 3 == 0 ? 40 : 900];
+            for (int i = 0; i < words.length; i++) {
+                // Short words, some with more IDs than an entry holds, then words of up to 61 bytes, then longer ones.
+                int kind = random.nextInt(20), length = 1 + random.nextInt(kind < 14 ? 15 : kind < 18 ? 61 : 130);
+                var word = new StringBuilder(" ");
+                for (int k = 1; k < length; k++) {
+                    word.append(kind % 4 == 3 ? "qzxjk".charAt(random.nextInt(5)) : letters.charAt(random.nextInt(letters.length())));
+                }
+                words[i] = word.toString();
+            }
+            var text = new StringBuilder();
+            for (int i = 0; i < 1_500; i++) {
+                text.append(words[i < words.length ? i : random.nextInt(words.length)]);
+                if (i % 400 == 399) text.append("<|eot_id|>");
+            }
+            check(encodings, text.toString(), round % 2 == 0 ? CONTROLS : PLAIN);
+        }
+    }
+
+    /** One ID for each byte, where usual text has one for every four or five. */
+    @Test void outputGrowsWhenEveryByteIsAnId() {
+        var encodings = encodings();
+        for (String unit : new String[]{"=", "= ", "=\n", "=a~b", "中=", "é", "🚀", "q=z=", "x".repeat(70) + "="}) {
+            for (int n : new int[]{1, 60, 64, 300, 5_000}) check(encodings, unit.repeat(n), CONTROLS);
+        }
+    }
+
+    @Test void anEncoderWorksAgainAfterAnErrorInsideACall() throws Exception {
+        String text = "some words that merge and sesameopensesameopen, some words that merge";
+        for (String broken : new String[]{"spans", "pool", "parts"}) {
+            var encoder = packed(PackedEncoder.vectorModule(), PackedEncoder.MOST_RECENT_BITS, tokenizer.newWordTable(1));
+            if (broken.equals("parts")) tokenizer.encode(encoder, "warm up the lanes sesame", PLAIN);
+            var field = PackedEncoder.class.getDeclaredField(broken);
+            field.setAccessible(true);
+            field.set(encoder, null);
+            assertThrows(NullPointerException.class, () -> tokenizer.encode(encoder, text, PLAIN));
+            for (int i = 0; i < 2; i++) {
+                assertArrayEquals(tokenizer.encodeReference(text, PLAIN), tokenizer.encode(encoder, text, PLAIN));
+            }
+        }
+    }
+
     @Test void manyControlsStayFast() {
         String text = "<|eot_id|>a".repeat(200_000);
         assertTimeoutPreemptively(java.time.Duration.ofSeconds(10),

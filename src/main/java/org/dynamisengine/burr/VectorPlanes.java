@@ -9,6 +9,7 @@ import jdk.incubator.vector.VectorSpecies;
 
 import static jdk.incubator.vector.VectorOperators.LSHL;
 import static jdk.incubator.vector.VectorOperators.LSHR;
+import static jdk.incubator.vector.VectorOperators.MIN;
 import static jdk.incubator.vector.VectorOperators.XOR;
 
 /**
@@ -109,6 +110,13 @@ final class VectorPlanes {
             v = v.lanewise(XOR, d).lanewise(XOR, d.lanewise(LSHL, 4));
             v.reinterpretAsBytes().rearrange(BY_TWO).reinterpretAsLongs().intoArray(planes, i);
         }
+    }
+
+    /** The least of 16 ints. */
+    static int least(int[] v, int i) {
+        var a = IntVector.fromArray(INTS, v, i).min(IntVector.fromArray(INTS, v, i + 4));
+        var b = IntVector.fromArray(INTS, v, i + 8).min(IntVector.fromArray(INTS, v, i + 12));
+        return a.min(b).reduceLanes(MIN);
     }
 
     private static IntVector load(long[] planes, int at) {
