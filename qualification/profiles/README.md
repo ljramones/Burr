@@ -46,3 +46,19 @@ Refused texts hold one of the bytes SmolLM2 has no token for (for example U+0004
 Llama 3.1 (the real 128,256-entry definition): identity still
 `burr.llama31-bpe.v1:18dce9a168352b6fb4fbcd86a0a0355b68b3488f16db6a889e3c70370594d3e3`. Over the same 8,848 encodes
 (3,013,187 IDs) the packed encoder, the reference and the general path with Llama 3's rules give the same IDs.
+
+## Real model files, 17 December 2026
+
+The same 4,424 texts, special parsing off and on, against llama.cpp loading each file vocabulary-only. Each file's
+SHA-256 was checked against its download page.
+
+| File | Burr path | Identity | Encodes | Differ |
+|---|---|---|---:|---:|
+| Llama-3.2-1B-Instruct-Q4_K_M.gguf | Llama 3.1 profile, packed encoder | `burr.llama31-bpe.v1:18dce9a1…` | 8,848 | 0 |
+| Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf | Llama 3.1 profile, packed encoder | `burr.llama31-bpe.v1:18dce9a1…` | 8,848 | 0 |
+| Qwen3-0.6B-Q8_0.gguf (`qwen2`) | not yet; family prototype | | 8,848 | 0 |
+| gemma-3-1b-it-Q4_K_M.gguf (SentencePiece) | not yet; family prototype | | 8,848 | 0 |
+| gpt-oss-20b-MXFP4.gguf (`gpt-4o`) | not yet; family prototype | | 8,848 | 0 |
+
+Llama 3.2's tokenizer is the qualified Llama 3.1 definition, entry for entry, so Burr 0.1.0 already serves it. The
+prototype is the survey code in `.benchmark-evidence/trial-20261217-library/families`, not part of the library.
