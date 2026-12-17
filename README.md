@@ -19,13 +19,14 @@ not parsed. A file naming any other family is refused by name, never tokenized b
 | Family (`tokenizer.ggml.pre`) | Checked with these model files | Encoder | Since |
 |---|---|---|---|
 | `llama-bpe` | Llama 3.1 8B Instruct, Llama 3.2 1B Instruct | Fast (scalar and vector), qualified | 0.1.0 |
-| `smollm` | SmolLM2 135M | Reference | 0.3.0 |
-| `gpt-2` | GPT-2 (llama.cpp's test vocabulary) | Reference | 0.3.0 |
+| `smollm` | SmolLM2 135M | Fast (scalar) | 0.3.0 |
+| `gpt-2` | GPT-2 (llama.cpp's test vocabulary) | Fast (scalar) | 0.3.0 |
 | `qwen2` | Qwen3 0.6B | Reference | 0.3.0 |
 | `gpt-4o` | gpt-oss 20B | Reference | 0.3.0 |
 
-Llama 3.2 has exactly the Llama 3.1 tokenizer and gets the same identity, so 0.1.0 already serves it. The reference
-encoder runs at roughly 1 to 2 million IDs a second; a fast encoder for SmolLM2 is in progress.
+Llama 3.2 has exactly the Llama 3.1 tokenizer and gets the same identity, so 0.1.0 already serves it. The fast encoder
+serves a family only when its own checks at preparation show that it cannot change an ID; other families use the
+reference encoder, which is about a tenth as fast.
 
 Some vocabularies, such as SmolLM2's, have no token for a few bytes. Text containing one is refused, so training data
 never loses text unnoticed; `EncodeOptions.skipMissingBytes` drops such bytes instead, as llama.cpp does.

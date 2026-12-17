@@ -37,24 +37,27 @@ final class Profile {
 
     /** The families a definition may name. The qualified Llama 3.1 profile is separate and does not use this path. */
     static final Map<String, Profile> GENERAL = Map.of(
-            "gpt-2", new Profile("gpt-2", false, true, GPT2),
-            "smollm", new Profile("smollm", false, false, "\\p{N}", GPT2),
-            "qwen2", new Profile("qwen2", false, false, QWEN2),
-            "gpt-4o", new Profile("gpt-4o", false, false, GPT4O));
+            "gpt-2", new Profile("gpt-2", false, true, PackedEncoder.GPT2_RULES, GPT2),
+            "smollm", new Profile("smollm", false, false, PackedEncoder.SMOLLM_RULES, "\\p{N}", GPT2),
+            "qwen2", new Profile("qwen2", false, false, -1, QWEN2),
+            "gpt-4o", new Profile("gpt-4o", false, false, -1, GPT4O));
 
     /** Llama 3 through the general path, only to check the general path against the qualified one. */
-    static final Profile LLAMA3 = new Profile("llama-bpe", true, true, LLAMA3_RULE);
+    static final Profile LLAMA3 = new Profile("llama-bpe", true, true, -1, LLAMA3_RULE);
 
     final String name;
     final boolean wholeWords;
     final boolean cleanSpaces;
+    /** The packed encoder's rules for this family, or -1 when only the general path serves it. */
+    final int packed;
     final List<String> rules;
     final Rule[] compiled;
 
     record Rule(Pattern pattern, boolean classes) {}
 
-    private Profile(String name, boolean wholeWords, boolean cleanSpaces, String... rules) {
+    private Profile(String name, boolean wholeWords, boolean cleanSpaces, int packed, String... rules) {
         this.name = name;
+        this.packed = packed;
         this.wholeWords = wholeWords;
         this.cleanSpaces = cleanSpaces;
         this.rules = List.of(rules);

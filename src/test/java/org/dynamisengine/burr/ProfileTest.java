@@ -45,10 +45,31 @@ class ProfileTest {
         assertArrayEquals(new int[] {259, '3'}, gpt2.encode("123", plain));
         assertArrayEquals(new int[] {'1', '2', '3'}, smollm.encode("123", plain), "SmolLM2 splits every digit first");
         assertArrayEquals(new int[] {260, 258}, gpt2.encode(" the", new EncodeOptions(true, false)));
-        assertEquals(Tokenizer.EncoderPath.REFERENCE, gpt2.encoderPath(), "the packed encoder applies Llama 3 rules only");
+        assertEquals(Tokenizer.EncoderPath.SCALAR, gpt2.encoderPath());
+        assertEquals(Tokenizer.EncoderPath.SCALAR, smollm.encoderPath());
+        assertEquals(Tokenizer.EncoderPath.REFERENCE, prepare("qwen2").encoderPath(), "no packed rules for this family yet");
         assertArrayEquals(gpt2.encode("the 12", plain), gpt2.newEncoder().encode("the 12", plain));
         assertArrayEquals(gpt2.encode("the 12", plain), gpt2.newEncoder(gpt2.newWordTable(1)).encode("the 12", plain),
                 "a word table is accepted, as for Llama data outside the packed layout, and the reference ignores it");
+    }
+
+    @Test void packedEncoderMatchesTheReference() {
+        String[] texts = {"", " ", "the 12345 the", "  the\n\n 1x2 ", "don't 's 'S x're", "\t the", "a\u00A0the", "\u00E9t\u00E9 2\u00B2",
+                " !!the  ", "the  ", "1 2  3", "\u4E2D\u6587 the", "HelloWorld 12 the", "x\r\n\r\n  y", "\uD83D\uDE00 the"};
+        for (String pre : List.of("gpt-2", "smollm")) {
+            var tokenizer = prepare(pre);
+            for (String text : texts) {
+                for (var options : List.of(new EncodeOptions(false, false), new EncodeOptions(true, true))) {
+                    assertArrayEquals(tokenizer.encodeReference(text, options), tokenizer.encode(text, options), pre + " " + text);
+                }
+            }
+            var encoder = tokenizer.newEncoder();
+            for (String text : texts) assertArrayEquals(tokenizer.encodeReference(text, EncodeOptions.RAW), encoder.encode(text, EncodeOptions.RAW));
+        }
+        var missing = Tokenizer.prepare(definition("smollm", Map.of(), true));
+        assertEquals(Tokenizer.EncoderPath.SCALAR, missing.encoderPath());
+        assertArrayEquals(new int[] {'a', 'b', 258}, missing.encode("a\u0004b the", new EncodeOptions(false, false, true)));
+        assertThrows(IllegalArgumentException.class, () -> missing.encode("a\u0004b", new EncodeOptions(false, false)));
     }
 
     @Test void qwenAndGptOssRules() {

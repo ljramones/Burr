@@ -69,3 +69,22 @@ SHA-256 was checked against its download page.
 
 Llama 3.2's tokenizer is the qualified Llama 3.1 definition, entry for entry, so Burr 0.1.0 already serves it. The
 prototype is the survey code in `.benchmark-evidence/trial-20261217-library/families`, not part of the library.
+
+## Fast encoder for GPT-2 and SmolLM2, 17 December 2026
+
+The packed encoder now splits text by the GPT-2 rule as well (SmolLM2: every digit first stands alone). It serves a family
+only when merging the bytes of every normal token gives that token, so looking up whole pieces first cannot change an ID;
+both vocabularies pass. Text with a byte that has no token goes to the reference, which refuses or drops it.
+
+| Check | GPT-2 | SmolLM2 |
+|---|---:|---:|
+| llama.cpp texts (8,848 encodes), per-call and remembering encoders | 0 differ | 0 differ |
+| Random awkward text, packed against reference (600,000 encodes each) | 0 differ | 0 differ |
+
+Indicative speed on 13.1 MB of development documents (medians of seven rounds; Mac in use, not the benchmark protocol):
+
+| Vocabulary | Reference | Packed, per call | Packed, remembering |
+|---|---:|---:|---:|
+| SmolLM2 | 7.1 MB/s | 130.1 MB/s | 161.3 MB/s |
+| GPT-2 | 8.7 MB/s | 138.3 MB/s | 172.9 MB/s |
+| Llama 3.2, scalar, for comparison | 16.5 MB/s | 185.1 MB/s | 238.1 MB/s |
