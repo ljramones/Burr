@@ -144,9 +144,7 @@ public final class Tokenizer {
 
     /** Which code encodes ordinary text here. VECTOR needs the JVM option --add-modules jdk.incubator.vector. */
     public EncoderPath encoderPath() {
-        if (vocabulary == null) return EncoderPath.REFERENCE;
-        // Only Llama 3's splitting has a vector kernel.
-        return vector && vocabulary.rules == PackedEncoder.LLAMA3_RULES ? EncoderPath.VECTOR : EncoderPath.SCALAR;
+        return vocabulary == null ? EncoderPath.REFERENCE : vector ? EncoderPath.VECTOR : EncoderPath.SCALAR;
     }
 
     /** An encoder for one owner that remembers words between calls. Read its warning about text before reusing it. */

@@ -651,14 +651,83 @@ final class PackedEncoder {
     /** Pieces by the GPT-2 rule, which the caller has already checked is the vocabulary's. */
     private int gptPieces(byte[] b, int n, int[] out, int size) {
         boolean digitsAlone = vocabulary.rules == SMOLLM_RULES;
+        int blocks = (n + 128) >>> 6;
+        if (planes.length < blocks * 8) planes = new long[blocks * 8 + (blocks & -8)];
+        if (vector) VectorPlanes.fill(b, blocks, planes);
+        else fill(b, blocks, planes);
         int base = 0;
         while (base < n) {
+            if (out.length - size < WINDOW + 8) out = more(size, WINDOW);
+            if (((long) LONG.get(b, base) & 0x8080) == 0) {
+                long starts = gptStarts(planes, b, base, digitsAlone);
+                if (starts != 0) {
+                    int start = base;
+                    do {
+                        int end = base + Long.numberOfTrailingZeros(starts);
+                        size = piece(b, start, end, out, size);
+                        start = end;
+                        starts &= starts - 1;
+                    } while (starts != 0);
+                    base = start;
+                    continue;
+                }
+            }
             int end = gptEnd(b, base, n, digitsAlone);
             if (out.length - size < end - base + 8) out = more(size, end - base);
             size = piece(b, base, end, out, size);
             base = end;
         }
         return size;
+    }
+
+    /**
+     * Piece starts after {@code base} by the GPT-2 rule, one bit per byte, for the part of the next 64 bytes that this
+     * window settles. Zero means {@link #gptEnd} must find the next end. A space before letters, digits (GPT-2 only) or
+     * other symbols belongs to them; a run of white space gives up its last character to what follows; a quote that
+     * starts a piece may take a lower-case contraction.
+     */
+    private static long gptStarts(long[] planes, byte[] b, int base, boolean digitsAlone) {
+        int at = base >>> 6 << 3, shift = base & 63;
+        long wide = window(planes, at + WIDE, shift);
+        // Bytes from the first non-ASCII byte on are unknown, and so is the last one, whose neighbour is out of sight.
+        long known = (wide & -wide) - 1 & ~(1L << 63);
+        int limit = Long.bitCount(known);
+        long letters = (window(planes, at + LETTERS, shift) | window(planes, at + MORE_LETTERS, shift)) & known;
+        long digits = window(planes, at + DIGITS, shift) & known, spaces = window(planes, at + SPACES, shift) & known;
+        long white = (spaces | window(planes, at + CONTROLS, shift)) & known;
+        long others = known & ~(letters | digits | white);
+
+        long runs = letters & ~(letters << 1) | others & ~(others << 1);
+        if (!digitsAlone) runs |= digits & ~(digits << 1);
+        long attached = runs & spaces << 1;
+        long start = runs & ~attached | attached >>> 1;
+        if (digitsAlone) start |= digits | digits << 1;
+        long whiteStart = white & ~(white << 1);
+        // The last of two or more white characters starts a piece, unless SmolLM2's digit ends the run first.
+        long longRun = white & ~(white >>> 1) & white << 1;
+        if (digitsAlone) longRun &= ~(digits >>> 1);
+        start |= whiteStart | longRun;
+
+        // White space that reaches the unknown part may end the text or continue, so its run waits for the next window.
+        int cut = limit;
+        if (limit > 0 && (white >>> limit - 1 & 1) != 0) {
+            cut = 63 - Long.numberOfLeadingZeros(whiteStart & (1L << limit) - 1);
+        }
+        for (long quotes = window(planes, at + QUOTES, shift) & known & ~(others << 1) & ~(spaces << 1); quotes != 0;
+                quotes &= quotes - 1) {
+            int q = Long.numberOfTrailingZeros(quotes);
+            if (q >= cut) break;
+            if (q + 3 > limit) {
+                cut = q;
+                break;
+            }
+            int x = b[base + q + 1], y = b[base + q + 2];
+            int length = x == 's' || x == 't' || x == 'm' || x == 'd' ? 2
+                    : (x == 'r' || x == 'v') && y == 'e' || x == 'l' && y == 'l' ? 3 : 0;
+            if (length > 0) start = start & ~((1L << length - 1) - 1 << q + 1) | 1L << q + length;
+        }
+        long keep = cut < limit ? (2L << cut) - 1 : (1L << limit) - 1;
+        return start & keep & ~1L;
     }
 
     /**

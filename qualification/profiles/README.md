@@ -88,3 +88,43 @@ Indicative speed on 13.1 MB of development documents (medians of seven rounds; M
 | SmolLM2 | 7.1 MB/s | 130.1 MB/s | 161.3 MB/s |
 | GPT-2 | 8.7 MB/s | 138.3 MB/s | 172.9 MB/s |
 | Llama 3.2, scalar, for comparison | 16.5 MB/s | 185.1 MB/s | 238.1 MB/s |
+
+## Window piece finder for GPT-2 and SmolLM2
+
+GPT-2 and SmolLM2 now find piece boundaries 64 bytes at a time, from the same byte classes the Llama path uses (Vector
+API kernel, or the scalar kernel without the incubator module). Near anything the window cannot settle (a non-ASCII byte,
+white space reaching the edge, a quote whose contraction may run past it) the byte loop finishes the piece.
+
+Checks on the final build, with both kernels: every vocabulary above matches llama.cpp in IDs (packed, remembering and
+reference encoders), decoded and streamed text, and token classes, with no differences. Random text: 400,000 short and
+60,000 long encodes per vocabulary and kernel, plus 120,000 long SmolLM2 encodes with no missing bytes, all equal to the
+reference.
+
+Indicative speed (same documents and method as above):
+
+| Vocabulary | Byte loop, per call | Windows, scalar | Windows, vector | Remembering, vector |
+|---|---:|---:|---:|---:|
+| SmolLM2 | 131 MB/s | 170 MB/s | 190 MB/s | 242 MB/s |
+| GPT-2 | 141 MB/s | 181 MB/s | 209 MB/s | 317 MB/s |
+
+## Planted faults
+
+`faults.py` plants one fault at a time in a copy of the source, builds it, and runs the llama.cpp checks, the fuzz and the
+unit tests. All nine are caught:
+
+| Fault | Caught by |
+|---|---|
+| GPT-2 keeps digits in threes (reference rule) | llama.cpp IDs, fuzz, unit tests |
+| Contractions in any case (byte loop) | unit tests |
+| Space not joined to the next word (window) | llama.cpp IDs, fuzz, unit tests |
+| SmolLM2 digits not cut apart (window) | unit tests |
+| Text with a missing byte sent to the packed path | llama.cpp IDs, fuzz, unit tests |
+| `</s>` not promoted to a control token by name | llama.cpp IDs, token classes, unit tests |
+| SmolLM2 tidies spaces when decoding | llama.cpp decoding, unit tests |
+| Merge ties go to the right | llama.cpp IDs |
+| A white run keeps its last space (byte loop) | llama.cpp IDs, fuzz |
+
+A first run missed three, which led to two changes. The llama.cpp check now also runs the reference encoder, which the
+fast path had hidden for GPT-2 and SmolLM2. The unit-test vocabulary gained merges that join characters across piece
+boundaries, so a wrong boundary changes an ID. SmolLM2 digits not cut apart cannot change any ID with SmolLM2's own
+vocabulary, whose merges never join a digit to anything else; only the unit tests can see it.

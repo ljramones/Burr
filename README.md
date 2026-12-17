@@ -73,8 +73,8 @@ flowchart TB
   settings. The trainer (NNJava) and the inference engine (ExpressoInference) compare it before they exchange a single
   number.
 - **Two encoders, one answer.** A plain reference encoder serves every family. A fast encoder looks up whole words
-  before merging, remembers words it has seen and merges several words side by side; for Llama 3 it also finds word
-  boundaries 64 bytes at a time with bit operations and Java's Vector API. It is used only where Burr has shown, when
+  before merging, remembers words it has seen and merges several words side by side. It finds word boundaries 64 bytes
+  at a time with bit operations and Java's Vector API. It is used only where Burr has shown, when
   the tokenizer is prepared, that it cannot change a number. On development text it is more than ten times faster than
   the reference.
 - **Small and self-contained.** One jar of under 100 KB, pure Java 25, no native code and no other libraries. The
@@ -104,8 +104,8 @@ not parsed. A file naming any other family is refused by name, never tokenized b
 | Family (`tokenizer.ggml.pre`) | Checked with these model files | Encoder | Since |
 |---|---|---|---|
 | `llama-bpe` | Llama 3.1 8B Instruct, Llama 3.2 1B Instruct | Fast (scalar and vector), qualified | 0.1.0 |
-| `smollm` | SmolLM2 135M | Fast (scalar) | 0.3.0 |
-| `gpt-2` | GPT-2 (llama.cpp's test vocabulary) | Fast (scalar) | 0.3.0 |
+| `smollm` | SmolLM2 135M | Fast (scalar and vector) | 0.3.0 |
+| `gpt-2` | GPT-2 (llama.cpp's test vocabulary) | Fast (scalar and vector) | 0.3.0 |
 | `qwen2` | Qwen3 0.6B | Reference | 0.3.0 |
 | `gpt-4o` | gpt-oss 20B | Reference | 0.3.0 |
 
