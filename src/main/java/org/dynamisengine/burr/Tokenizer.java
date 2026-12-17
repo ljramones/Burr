@@ -16,8 +16,16 @@ import static org.dynamisengine.burr.TokenizerFailure.Code.*;
 import static org.dynamisengine.burr.TokenizerFailure.Unit.*;
 
 /** Immutable CPU tokenizer for the qualified Llama 3.1 byte-level BPE profile.
- * Scalar implementation adapted from ExpressoInference v0.3.0. */
+ *
+ * <p>Any number of threads may share one. {@link #encode} keeps nothing between calls. To encode many texts for one
+ * owner, {@link #newEncoder()} is faster because it remembers words.
+ *
+ * <p>{@link PackedEncoder} does the encoding. The scalar implementation adapted from ExpressoInference v0.3.0 stays as
+ * the reference. It reports malformed text and serves any definition that the packed layout cannot hold. */
 public final class Tokenizer {
+    /** The code that encodes ordinary text. All three return the same IDs. */
+    public enum EncoderPath { VECTOR, SCALAR, REFERENCE }
+
     private static final int NORMAL = 1, CONTROL = 3;
     private static final char[] BYTE_CHARS = byteAlphabet();
     private static final int[] CHAR_BYTES = inverseAlphabet();
@@ -30,6 +38,9 @@ public final class Tokenizer {
     private final Pattern controls;
 
     private final String definitionDigest;
+    /** Null when the definition does not fit the packed layout. */
+    private final PackedEncoder.Vocabulary vocabulary;
+    private final boolean vector;
 
     /** The loaded jar's manifest version. A loose class directory can have no version. */
     public static Optional<String> libraryVersion() {
@@ -97,7 +108,26 @@ public final class Tokenizer {
         special.sort(Comparator.comparingInt(String::length).reversed());
         definitionDigest = definition.identity();
         controls=Pattern.compile(String.join("|",special.stream().map(Pattern::quote).toList()));
+        vocabulary = PackedEncoder.Vocabulary.of(tokens, merges, id -> tokenBytes(id, false));
+        vector = PackedEncoder.vectorModule();
     }
+
+    /** Which code encodes ordinary text here. VECTOR needs the JVM option --add-modules jdk.incubator.vector. */
+    public EncoderPath encoderPath() {
+        return vocabulary == null ? EncoderPath.REFERENCE : vector ? EncoderPath.VECTOR : EncoderPath.SCALAR;
+    }
+
+    /** An encoder for one owner that remembers words between calls. Read its warning about text before reusing it. */
+    public TokenEncoder newEncoder() { return new TokenEncoder(this, vocabulary, null, vector); }
+
+    /** The same, also sharing words with the other encoders of one trusted job. */
+    public TokenEncoder newEncoder(WordTable words) {
+        if (words == null) throw new InvalidArgument(INCOMPATIBLE_OPTIONS, "Missing word table");
+        return new TokenEncoder(this, vocabulary, words, vector);
+    }
+
+    /** A table of words for {@link #newEncoder(WordTable)}, using at most this much memory. 40 MB suits large corpora. */
+    public WordTable newWordTable(int megabytes) { return new WordTable(vocabulary, megabytes); }
 
     private int requiredControl(String text) {
         Integer id=tokenIds.get(text);
@@ -118,10 +148,45 @@ public final class Tokenizer {
         return token==endOfText || token==endOfMessage || token==endOfTurn;
     }
 
-    /** Encode Unicode scalar text. A requested BOS is prepended even if the text starts with a literal BOS. */
+    /**
+     * Encode Unicode scalar text. A requested BOS is prepended even if the text starts with a literal BOS. Nothing from
+     * the text is kept after the call.
+     */
     public int[] encode(String text, EncodeOptions options) {
+        int length = text == null ? 0 : text.length();
+        return encode(vocabulary == null ? null : new PackedEncoder(vocabulary, null, recentBits(length), vector),
+                text, options);
+    }
+
+    /** Room for one short piece per eight characters, from 16 to 8,192. */
+    private static int recentBits(int length) {
+        return Math.clamp(32 - Integer.numberOfLeadingZeros(length >>> 3), 4, 13);
+    }
+
+    /** Encode with the given packed encoder, or with the reference when it is null. */
+    int[] encode(PackedEncoder encoder, String text, EncodeOptions options) {
         if (options == null) throw new InvalidArgument(INCOMPATIBLE_OPTIONS, "Missing encode options");
         if (text == null) throw new InvalidArgument(MALFORMED_INPUT, "Missing input text");
+        if (encoder == null) return encodeReference(text, options);
+        encoder.begin();
+        if (options.addBos()) encoder.append(bos);
+        int start = 0;
+        boolean valid = true;
+        if (options.parseSpecial()) {
+            var matcher = controls.matcher(text);
+            while (valid && matcher.find()) {
+                valid = encoder.append(text.substring(start, matcher.start()));
+                encoder.append(tokenIds.get(matcher.group()));
+                start = matcher.end();
+            }
+        }
+        valid = valid && encoder.append(text.substring(start));
+        // The reference reports where malformed text is in the complete input.
+        return valid ? encoder.result() : encodeReference(text, options);
+    }
+
+    /** The original scalar implementation, kept to check the others. */
+    int[] encodeReference(String text, EncodeOptions options) {
         var output=new ArrayList<Integer>();
         if (options.addBos()) output.add(bos);
         int start=0;

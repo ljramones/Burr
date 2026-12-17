@@ -17,6 +17,25 @@ String output = tokenizer.decode(ids, false);
 
 For streaming, create one `tokenizer.newDecoder(renderSpecial)` per request. Pass committed IDs to `accept`, join its emitted strings and append `finish()` on normal completion. `abort()` discards pending UTF-8 and cleanup suffixes. A failed write closes that stream. Closed decoders reject later operations.
 
+## Choosing an encoder
+
+All of these return the same IDs. `tokenizer.encoderPath()` reports whether the vector, scalar or reference code runs. Start the JVM with `--add-modules jdk.incubator.vector` for the vector path. Without it, Burr uses the scalar path and needs only `java.base`. The reference code serves any definition the fast layout cannot hold.
+
+| Call | Remembers words | Use it for |
+| --- | --- | --- |
+| `tokenizer.encode(text, options)` | No | Any request, from any thread |
+| `tokenizer.newEncoder()` | Until `clear()` | Many texts for one user, session or corpus, on one thread at a time |
+| `tokenizer.newEncoder(words)` | As above, and shares words with other workers | Encoding a trusted corpus on several threads |
+
+```java
+WordTable words = tokenizer.newWordTable(40);      // megabytes, fixed size
+// On each worker thread:
+TokenEncoder encoder = tokenizer.newEncoder(words);
+for (String text : myShare) consume(encoder.encode(text, EncodeOptions.RAW));
+```
+
+An encoder and a word table hold text they have seen. Never share either between users or sessions, and call `clear()` before giving an encoder to another owner. Keeping an encoder in a thread-local does not separate users.
+
 ## Definition identity v1
 
 All integers are big-endian 32-bit values. Text is strict UTF-8 preceded by its byte length. Hash the following sequence using SHA-256.

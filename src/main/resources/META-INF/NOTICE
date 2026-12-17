@@ -6,6 +6,10 @@ from GGUF loading and adds validation and definition identity.
 Classifier data was generated using llama.cpp (MIT), checked against commit
 1579b02545274244eb159d204218d8dfab37baf0. See the adjacent licenses directory.
 
+The packed encoder follows ideas published by Gigatoken (Marcel Rød, MIT),
+Hugging Face Tokenizers 1.0 (Apache License 2.0) and tuetoken (Vadim Borisov,
+MIT). It contains none of their code.
+
 The separate conformance bundle includes synthetic case generation and native
 comparison sources from the same ExpressoInference revision under Apache 2.0.
 Its portable expected hashes derive from vocabulary-only llama.cpp comparisons.

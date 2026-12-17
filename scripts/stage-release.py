@@ -55,7 +55,8 @@ def build(root, dest, source, opts):
         if line not in manifest:
             raise ValueError("Missing runtime manifest entry " + line)
     dependencies = subprocess.check_output(["jdeps", "--print-module-deps", runtime], text=True).strip()
-    if dependencies != "java.base":
+    # The Vector API module is optional at run time. Without it the runtime uses its scalar path.
+    if dependencies != "java.base,jdk.incubator.vector":
         raise ValueError("Unexpected runtime dependencies: " + dependencies)
 
     q = root / "qualification"
@@ -123,7 +124,7 @@ def stage(args):
         run(sys.executable, args.leak_scanner, tmp / "a")
         report = {"source_commit": source, "coordinates": "org.dynamisengine:burr:" + ET.parse(
             tmp / "build-a/pom.xml").getroot().findtext("{*}version"), "sha256": outputs[0], "clean_builds": 2,
-            "runtime_modules": ["java.base"], "home_path_check": "passed", "release_leak_scan": "passed",
+            "runtime_modules": ["java.base"], "optional_modules": ["jdk.incubator.vector"], "home_path_check": "passed", "release_leak_scan": "passed",
             "leak_scanner_sha256": sha(args.leak_scanner)}
         (tmp / "a/stage.json").write_text(json.dumps(report, indent=2) + "\n")
         (tmp / "a").rename(out)
