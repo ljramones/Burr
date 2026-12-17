@@ -13,6 +13,15 @@ import java.util.regex.Pattern;
  */
 final class Profile {
     private static final String GPT2 = "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)";
+    private static final String CONTRACTIONS = "(?:'[sS]|'[tT]|'[rR][eE]|'[vV][eE]|'[mM]|'[lL][lL]|'[dD])";
+    private static final String QWEN2 = CONTRACTIONS + "|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*"
+            + "|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+";
+    // o200k as llama.cpp writes it for std::regex: an upper-case run is letters or marks that are not a-z, a lower-case
+    // run those that are not A-Z. With collapsed classes every letter from 128 up counts as both.
+    private static final String UPPER = "((?=[\\p{L}\\p{M}])([^a-z]))", LOWER = "((?=[\\p{L}\\p{M}])([^A-Z]))";
+    private static final String GPT4O = "[^\\r\\n\\p{L}\\p{N}]?" + UPPER + "*" + LOWER + "+" + CONTRACTIONS + "?"
+            + "|[^\\r\\n\\p{L}\\p{N}]?" + UPPER + "+" + LOWER + "*" + CONTRACTIONS + "?"
+            + "|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+";
     private static final String LLAMA3_RULE = "(?:'[sS]|'[tT]|'[rR][eE]|'[vV][eE]|'[mM]|'[lL][lL]|'[dD])|"
             + "[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+";
 
@@ -29,7 +38,9 @@ final class Profile {
     /** The families a definition may name. The qualified Llama 3.1 profile is separate and does not use this path. */
     static final Map<String, Profile> GENERAL = Map.of(
             "gpt-2", new Profile("gpt-2", false, true, GPT2),
-            "smollm", new Profile("smollm", false, false, "\\p{N}", GPT2));
+            "smollm", new Profile("smollm", false, false, "\\p{N}", GPT2),
+            "qwen2", new Profile("qwen2", false, false, QWEN2),
+            "gpt-4o", new Profile("gpt-4o", false, false, GPT4O));
 
     /** Llama 3 through the general path, only to check the general path against the qualified one. */
     static final Profile LLAMA3 = new Profile("llama-bpe", true, true, LLAMA3_RULE);

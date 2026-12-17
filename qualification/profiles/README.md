@@ -10,6 +10,7 @@ families in `Profile.GENERAL`. These tools check it against that build.
 | `corpus.py` | Builds the texts: 300 development documents (the warm set, never scored), the 124 conformance cases, and 4,000 generated strings that mix scripts, digits, spaces, controls and special-token names (seed 20261217). |
 | `any.cpp` | llama.cpp oracle: one line of IDs per text, for a vocabulary-only GGUF, with special parsing on or off. |
 | `dec.cpp` | llama.cpp oracle: the text of each line of IDs, with special rendering on or off. |
+| `attr.cpp` | llama.cpp oracle: every token's attributes after llama.cpp's own changes by name, and whether it ends generation. |
 | `ProfileCheck.java` | Compares Burr with those outputs, and checks the Llama 3.1 identity and IDs are unchanged. |
 
 The documents come from private projects, so the texts and oracle outputs stay out of the repository.
@@ -40,6 +41,12 @@ llama.cpp's test files have no SmolLM2 vocabulary; one is made from SmolLM2-135M
 |---|---:|---:|---:|---:|---:|---:|
 | GPT-2 (`gpt-2`) | 8,848 | 4,338,729 | 0 | 0 | 0 | 0 |
 | SmolLM2 (`smollm`) | 8,848 | 3,741,001 | 0 | 1,834 | 0 | 0 |
+| Qwen3 0.6B (`qwen2`) | 8,848 | 3,204,830 | 0 | 0 | 0 | 0 |
+| gpt-oss 20B (`gpt-4o`) | 8,848 | 2,991,846 | 0 | 0 | 0 | 0 |
+
+Token classes (normal, control, user-defined, unknown, unused) and ends of generation also match llama.cpp for every
+token: GPT-2 50,257, SmolLM2 49,152, Qwen3 151,936 (including `</s>`, which llama.cpp makes a control end token by name),
+gpt-oss 201,088 (including `<|channel|>` and the other tokens it always renders) and Llama 3.2 128,256.
 
 Refused texts hold one of the bytes SmolLM2 has no token for (for example U+0004); llama.cpp drops them.
 
@@ -56,9 +63,9 @@ SHA-256 was checked against its download page.
 |---|---|---|---:|---:|
 | Llama-3.2-1B-Instruct-Q4_K_M.gguf | Llama 3.1 profile, packed encoder | `burr.llama31-bpe.v1:18dce9a1…` | 8,848 | 0 |
 | Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf | Llama 3.1 profile, packed encoder | `burr.llama31-bpe.v1:18dce9a1…` | 8,848 | 0 |
-| Qwen3-0.6B-Q8_0.gguf (`qwen2`) | not yet; family prototype | | 8,848 | 0 |
+| Qwen3-0.6B-Q8_0.gguf (`qwen2`) | general path | `burr.bpe.v1:4a7da5ed…` | 8,848 | 0 |
 | gemma-3-1b-it-Q4_K_M.gguf (SentencePiece) | not yet; family prototype | | 8,848 | 0 |
-| gpt-oss-20b-MXFP4.gguf (`gpt-4o`) | not yet; family prototype | | 8,848 | 0 |
+| gpt-oss-20b-MXFP4.gguf (`gpt-4o`) | general path | `burr.bpe.v1:e0b58e31…` | 8,848 | 0 |
 
 Llama 3.2's tokenizer is the qualified Llama 3.1 definition, entry for entry, so Burr 0.1.0 already serves it. The
 prototype is the survey code in `.benchmark-evidence/trial-20261217-library/families`, not part of the library.

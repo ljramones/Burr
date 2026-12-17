@@ -11,9 +11,10 @@ import java.util.*;
 public final class ProfileCheck {
     public static void main(String[] a) throws Exception {
         List<String> texts = new ArrayList<>();
-        if (!a[0].equals("decode")) for (String line : Files.readAllLines(Path.of(a[2]))) texts.add(new String(HexFormat.of().parseHex(line), StandardCharsets.UTF_8));
+        if (!a[0].equals("decode") && !a[0].equals("attrs")) for (String line : Files.readAllLines(Path.of(a[2]))) texts.add(new String(HexFormat.of().parseHex(line), StandardCharsets.UTF_8));
         if (a[0].equals("llama")) llama(Path.of(a[1]), texts);
         else if (a[0].equals("decode")) decode(Path.of(a[1]), a[2], a[3], a[4]);
+        else if (a[0].equals("attrs")) attrs(Path.of(a[1]), a[2]);
         else general(Path.of(a[1]), texts, a[3], a[4]);
     }
 
@@ -61,6 +62,34 @@ public final class ProfileCheck {
             }
         }
         System.out.printf("  decodes=%d differ=%d stream-differs=%d%n", lines.size() * 2, differ, stream);
+    }
+
+    /** Token classes and ends of generation against llama.cpp's attributes (attr.cpp). */
+    static void attrs(Path file, String attrFile) throws Exception {
+        var kv = gguf(file);
+        String[] tokens = (String[]) kv.get("ggml.tokens"), merges = (String[]) kv.get("ggml.merges");
+        long[] t = (long[]) kv.get("ggml.token_type");
+        int[] types = new int[t.length];
+        for (int i = 0; i < t.length; i++) types[i] = (int) t[i];
+        var tokenizer = open(file);
+        int[] burr = "llama-bpe".equals(kv.get("ggml.pre")) ? types
+                : new GeneralEncoder(Profile.GENERAL.get((String) kv.get("ggml.pre")), tokens, types, merges, tokenizer.eosTokenId()).types;
+        var want = new HashMap<Integer, String>();
+        for (String line : Files.readAllLines(Path.of(attrFile))) {
+            String[] f = line.split(" ");
+            int attr = Integer.parseInt(f[1]);
+            String kind = (attr & 0x180) != 0 ? "STRIP" + attr : (attr & 8) != 0 ? "CONTROL" : (attr & 16) != 0 ? "USER_DEFINED"
+                    : (attr & 1) != 0 ? "UNKNOWN" : (attr & 2) != 0 ? "UNUSED" : "NORMAL";
+            want.put(Integer.parseInt(f[0]), kind + (f[2].equals("1") ? " eog" : ""));
+        }
+        String[] names = {"?", "NORMAL", "UNKNOWN", "CONTROL", "USER_DEFINED", "UNUSED"};
+        int differ = 0;
+        for (int i = 0; i < tokens.length; i++) {
+            String got = names[burr[i]] + (tokenizer.isEndOfGeneration(i) ? " eog" : "");
+            String expected = want.getOrDefault(i, "NORMAL");
+            if (!got.equals(expected) && differ++ < 5) System.out.println("  token " + i + " " + tokens[i] + ": llama.cpp " + expected + ", Burr " + got);
+        }
+        System.out.printf("  tokens=%d special-or-eog=%d differ=%d%n", tokens.length, want.size(), differ);
     }
 
     static Tokenizer open(Path file) throws Exception {

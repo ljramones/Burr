@@ -124,7 +124,8 @@ final class GeneralEncoder {
             String rule = merges[rank];
             int space = rule.indexOf(' ', 1);
             if (space < 0 || space == rule.length() - 1) throw new InvalidArgument(INVALID_DEFINITION, MERGE_RANK, rank, "Malformed merge");
-            Integer a = normal(rule.substring(0, space)), b = normal(rule.substring(space + 1)), ab = normal(rule.substring(0, space) + rule.substring(space + 1));
+            // llama.cpp merges text and never checks a token's type, so a merge may reach a token it promoted by name.
+            Integer a = ids.get(rule.substring(0, space)), b = ids.get(rule.substring(space + 1)), ab = ids.get(rule.substring(0, space) + rule.substring(space + 1));
             if (a == null || b == null || ab == null) throw new InvalidArgument(INVALID_DEFINITION, MERGE_RANK, rank, "Unresolved byte-level vocabulary component");
             if (ranks.putIfAbsent(pair(a, b), rank) != null) throw new InvalidArgument(INVALID_DEFINITION, MERGE_RANK, rank, "Duplicate merge");
             merged[rank] = ab;
@@ -138,11 +139,6 @@ final class GeneralEncoder {
         specials = special.stream().mapToInt(Integer::intValue).toArray();
         specialText = new byte[specials.length][];
         for (int i = 0; i < specials.length; i++) specialText[i] = tokens[specials[i]].getBytes(StandardCharsets.UTF_8);
-    }
-
-    private Integer normal(String text) {
-        Integer id = ids.get(text);
-        return id != null && types[id] == NORMAL ? id : null;
     }
 
     static int byteOf(char c) {

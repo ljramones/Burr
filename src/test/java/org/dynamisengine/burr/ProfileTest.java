@@ -20,11 +20,12 @@ class ProfileTest {
             boolean visible = (b >= 33 && b <= 126) || (b >= 161 && b <= 172) || b >= 174;
             tokens.add(Character.toString(visible ? b : next++));
         }
-        String[] merges = {"h e", G + " t", G + "t he", "1 2"};
-        for (String merge : merges) tokens.add(merge.replace(" ", ""));
+        String[] merges = {"h e", G + " t", G + "t he", "1 2", "o W"};
+        for (int i = 0; i < 4; i++) tokens.add(merges[i].replace(" ", ""));
         tokens.add("<|endoftext|>");
         tokens.add("<tool>");
         tokens.addAll(List.of(extra));
+        tokens.add("oW");
         int[] types = new int[tokens.size()];
         Arrays.fill(types, 1);
         types[260] = 3;
@@ -48,6 +49,18 @@ class ProfileTest {
         assertArrayEquals(gpt2.encode("the 12", plain), gpt2.newEncoder().encode("the 12", plain));
         assertArrayEquals(gpt2.encode("the 12", plain), gpt2.newEncoder(gpt2.newWordTable(1)).encode("the 12", plain),
                 "a word table is accepted, as for Llama data outside the packed layout, and the reference ignores it");
+    }
+
+    @Test void qwenAndGptOssRules() {
+        var plain = new EncodeOptions(false, false);
+        int ow = 262;
+        assertTrue(Arrays.stream(prepare("gpt-2").encode("HelloWorld", plain)).anyMatch(id -> id == ow));
+        assertTrue(Arrays.stream(prepare("qwen2").encode("HelloWorld", plain)).anyMatch(id -> id == ow));
+        assertFalse(Arrays.stream(prepare("gpt-4o").encode("HelloWorld", plain)).anyMatch(id -> id == ow),
+                "o200k splits a word where a capital follows lower case");
+        assertArrayEquals(new int[] {'1', '2', '3'}, prepare("qwen2").encode("123", plain), "Qwen splits every digit");
+        assertArrayEquals(new int[] {259, '3'}, prepare("gpt-4o").encode("123", plain), "o200k keeps up to three digits");
+        assertEquals("a .", prepare("qwen2").decode(prepare("qwen2").encode("a .", plain), false));
     }
 
     @Test void specialTokensFollowLlamaCpp() {

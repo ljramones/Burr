@@ -8,7 +8,30 @@ Run `./mvnw clean verify` with JDK 25 to build the runtime and run the JUnit 5 t
 
 The candidate accepts caller-supplied Llama 3.1 tokenizer data, encodes text, decodes bytes and streams committed IDs. The 0.1.0 release candidate is staged locally. See the [Java API and usage example](qualification/scalar/README.md), [implementation status](docs/implementation/STATUS.md), [release evidence](qualification/releases/0.1.0/README.md) and [portable conformance suite](qualification/conformance/README.md).
 
-This branch (0.3.0, in progress) also accepts the GPT-2 and SmolLM2 tokenizers, named as in GGUF files (`tokenizer.ggml.pre` `gpt-2` or `smollm`). They use a general path that copies llama.cpp b12977, and their IDs match it exactly on 4,424 texts ([check](qualification/profiles/README.md)). The Llama 3.1 identity and IDs are unchanged. Text with a byte a vocabulary has no token for is refused, unless `EncodeOptions.skipMissingBytes` asks for llama.cpp's behaviour of dropping it.
+
+## Supported tokenizer families
+
+Burr reads no model files itself. The caller passes the vocabulary, token types and merges from a GGUF file (or a
+`tokenizer.json`), and Burr chooses its rules from the file's `tokenizer.ggml.pre` name. Every family below gives the same
+IDs and text as llama.cpp b12977, the pinned reference, on 4,424 texts in several scripts, with special tokens parsed and
+not parsed. A file naming any other family is refused by name, never tokenized by guesswork.
+
+| Family (`tokenizer.ggml.pre`) | Checked with these model files | Encoder | Since |
+|---|---|---|---|
+| `llama-bpe` | Llama 3.1 8B Instruct, Llama 3.2 1B Instruct | Fast (scalar and vector), qualified | 0.1.0 |
+| `smollm` | SmolLM2 135M | Reference | 0.3.0 |
+| `gpt-2` | GPT-2 (llama.cpp's test vocabulary) | Reference | 0.3.0 |
+| `qwen2` | Qwen3 0.6B | Reference | 0.3.0 |
+| `gpt-4o` | gpt-oss 20B | Reference | 0.3.0 |
+
+Llama 3.2 has exactly the Llama 3.1 tokenizer and gets the same identity, so 0.1.0 already serves it. The reference
+encoder runs at roughly 1 to 2 million IDs a second; a fast encoder for SmolLM2 is in progress.
+
+Some vocabularies, such as SmolLM2's, have no token for a few bytes. Text containing one is refused, so training data
+never loses text unnoticed; `EncodeOptions.skipMissingBytes` drops such bytes instead, as llama.cpp does.
+
+Planned: SentencePiece files (Gemma 3, Mistral, Llama 2) and Qwen3.5. See the [roadmap](docs/roadmap/Burr-Roadmap.md).
+How each family was checked: [qualification/profiles](qualification/profiles/README.md).
 
 ## Java 25 performance
 
