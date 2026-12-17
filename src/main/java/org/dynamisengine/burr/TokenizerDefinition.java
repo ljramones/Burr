@@ -9,13 +9,26 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.TreeMap;
 import static org.dynamisengine.burr.TokenizerFailure.Code.*;
 
-/** Caller-supplied model data. Instances snapshot all ordered arrays at construction. */
+/**
+ * Caller-supplied model data. Instances snapshot all ordered arrays at construction.
+ *
+ * <p>The model and pre-tokenizer names are those of a GGUF file ({@code tokenizer.ggml.model} and
+ * {@code tokenizer.ggml.pre}). {@code gpt2} with {@code llama-bpe} is the qualified Llama 3.1 profile. {@code gpt2} with
+ * {@code gpt-2} or {@code smollm} uses the general byte-level path, which copies the pinned llama.cpp. Any other pair is
+ * refused.
+ */
 public final class TokenizerDefinition {
     public static final String PROFILE = "gpt2/llama-bpe";
     public static final String SCHEMA = "burr.llama31-bpe.v1";
+    /** The schema of the other byte-level families. Their identity also covers the family's rules and flags. */
+    public static final String BPE_SCHEMA = "burr.bpe.v1";
     private static final int VOCABULARY_SIZE = 128_256;
+    private static final int MAX_VOCABULARY = 1 << 20;
+    /** Settings a general family may give either way. They change the defaults of encoding and decoding, not the IDs. */
+    private static final java.util.Set<String> FREE = java.util.Set.of("add_bos_token", "add_eos_token", "clean_spaces");
     private static final int MAX_MERGES = 1_000_000;
     private static final int MAX_ENTRY_CHARS = 4096;
     private static final long MAX_TOTAL_CHARS = 64L * 1024 * 1024;
@@ -29,6 +42,9 @@ public final class TokenizerDefinition {
     private final String[] merges;
     private final int bos;
     private final int eos;
+    /** Null for the qualified Llama 3.1 profile. */
+    private final Profile profile;
+    private final Map<String, Boolean> flags;
 
     /**
      * Flags are tokenizer setting names without the tokenizer.ggml prefix.
@@ -36,19 +52,28 @@ public final class TokenizerDefinition {
      */
     public TokenizerDefinition(String model, String preTokenizer, Map<String, Boolean> flags,
                                String[] vocabulary, int[] tokenTypes, String[] merges, int bos, int eos) {
-        if (!"gpt2".equals(model) || !"llama-bpe".equals(preTokenizer)) {
+        boolean llama = "gpt2".equals(model) && "llama-bpe".equals(preTokenizer);
+        profile = llama || !"gpt2".equals(model) || preTokenizer == null ? null : Profile.GENERAL.get(preTokenizer);
+        if (!llama && profile == null) {
             throw new InvalidArgument(UNSUPPORTED_RULE, "Unsupported tokenizer profile");
         }
         if (flags == null || vocabulary == null || tokenTypes == null || merges == null) {
             throw new InvalidArgument(INVALID_DEFINITION, "Missing definition data");
         }
         for (var flag : flags.entrySet()) {
-            if (flag.getKey() == null || flag.getValue() == null || !flag.getValue().equals(FLAGS.get(flag.getKey()))) {
+            if (flag.getKey() == null || flag.getValue() == null) throw new InvalidArgument(UNSUPPORTED_RULE, "Unsupported tokenizer setting");
+            boolean free = !llama && FREE.contains(flag.getKey());
+            if (!free && !flag.getValue().equals(FLAGS.get(flag.getKey()))) {
                 throw new InvalidArgument(UNSUPPORTED_RULE, "Unsupported tokenizer setting");
             }
         }
-        if (vocabulary.length != VOCABULARY_SIZE || tokenTypes.length != VOCABULARY_SIZE) {
+        this.flags = new TreeMap<>(flags);
+        if (llama ? vocabulary.length != VOCABULARY_SIZE || tokenTypes.length != VOCABULARY_SIZE
+                  : vocabulary.length == 0 || vocabulary.length > MAX_VOCABULARY || tokenTypes.length != vocabulary.length) {
             throw new InvalidArgument(INVALID_DEFINITION, "Invalid definition dimensions");
+        }
+        if (!llama && (bos < -1 || bos >= vocabulary.length || eos < -1 || eos >= vocabulary.length)) {
+            throw new InvalidArgument(INVALID_DEFINITION, "Start or end token outside the vocabulary");
         }
         if (merges.length > MAX_MERGES) {
             throw new InvalidArgument(LIMIT_EXCEEDED, "Too many merge rules");
@@ -89,11 +114,19 @@ public final class TokenizerDefinition {
     String[] merges() { return merges.clone(); }
     int bos() { return bos; }
     int eos() { return eos; }
+    Profile profile() { return profile; }
+    String schema() { return profile == null ? SCHEMA : BPE_SCHEMA; }
+    /** Whether decoding tidies spaces before punctuation, as llama.cpp's clean_spaces does. */
+    boolean cleanSpaces() { return profile == null || flags.getOrDefault("clean_spaces", profile.cleanSpaces); }
 
     String identity() {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             try (var out = new DataOutputStream(new DigestOutputStream(OutputStream.nullOutputStream(), digest))) {
+                if (profile != null) {
+                    general(out);
+                    return HexFormat.of().formatHex(digest.digest());
+                }
                 writeText(out, SCHEMA);
                 out.writeInt(bos);
                 out.writeInt(eos);
@@ -110,6 +143,29 @@ public final class TokenizerDefinition {
         } catch (IOException | NoSuchAlgorithmException e) {
             throw new IllegalStateException("Cannot compute tokenizer identity", e);
         }
+    }
+
+    private void general(DataOutputStream out) throws IOException {
+        writeText(out, BPE_SCHEMA);
+        writeText(out, profile.name);
+        out.writeInt(profile.rules.size());
+        for (String rule : profile.rules) writeText(out, rule);
+        out.writeBoolean(profile.wholeWords);
+        writeText(out, CharacterTable.runs());
+        out.writeInt(flags.size());
+        for (var flag : flags.entrySet()) {
+            writeText(out, flag.getKey());
+            out.writeBoolean(flag.getValue());
+        }
+        out.writeInt(bos);
+        out.writeInt(eos);
+        out.writeInt(vocabulary.length);
+        for (int i = 0; i < vocabulary.length; i++) {
+            writeText(out, vocabulary[i]);
+            out.writeInt(tokenTypes[i]);
+        }
+        out.writeInt(merges.length);
+        for (String merge : merges) writeText(out, merge);
     }
 
     private static void writeText(DataOutputStream out, String text) throws IOException {

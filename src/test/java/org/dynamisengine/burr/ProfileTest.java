@@ -1,0 +1,108 @@
+package org.dynamisengine.burr;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The general byte-level families. Their IDs are checked against llama.cpp in qualification/profiles. */
+class ProfileTest {
+    private static final String G = "Ġ"; // the byte-level form of a space
+
+    /** Bytes, a few merges, an end token, a user-defined token, and optionally no token for byte 4. */
+    private static TokenizerDefinition definition(String pre, Map<String, Boolean> flags, boolean missingByte, String... extra) {
+        var tokens = new ArrayList<String>();
+        int next = 256;
+        for (int b = 0; b < 256; b++) {
+            boolean visible = (b >= 33 && b <= 126) || (b >= 161 && b <= 172) || b >= 174;
+            tokens.add(Character.toString(visible ? b : next++));
+        }
+        String[] merges = {"h e", G + " t", G + "t he", "1 2"};
+        for (String merge : merges) tokens.add(merge.replace(" ", ""));
+        tokens.add("<|endoftext|>");
+        tokens.add("<tool>");
+        tokens.addAll(List.of(extra));
+        int[] types = new int[tokens.size()];
+        Arrays.fill(types, 1);
+        types[260] = 3;
+        types[261] = 4;
+        if (missingByte) types[4] = 5;
+        return new TokenizerDefinition("gpt2", pre, flags, tokens.toArray(String[]::new), types, merges, 260, 260);
+    }
+
+    private static Tokenizer prepare(String pre) { return Tokenizer.prepare(definition(pre, Map.of(), false)); }
+
+    @Test void familiesSplitTheirOwnWay() {
+        var gpt2 = prepare("gpt-2");
+        var smollm = prepare("smollm");
+        var plain = new EncodeOptions(false, false);
+        assertArrayEquals(new int[] {258}, gpt2.encode(" the", plain));
+        assertArrayEquals(new int[] {'t', 256}, gpt2.encode("the", plain));
+        assertArrayEquals(new int[] {259, '3'}, gpt2.encode("123", plain));
+        assertArrayEquals(new int[] {'1', '2', '3'}, smollm.encode("123", plain), "SmolLM2 splits every digit first");
+        assertArrayEquals(new int[] {260, 258}, gpt2.encode(" the", new EncodeOptions(true, false)));
+        assertEquals(Tokenizer.EncoderPath.REFERENCE, gpt2.encoderPath(), "the packed encoder applies Llama 3 rules only");
+        assertArrayEquals(gpt2.encode("the 12", plain), gpt2.newEncoder().encode("the 12", plain));
+        assertArrayEquals(gpt2.encode("the 12", plain), gpt2.newEncoder(gpt2.newWordTable(1)).encode("the 12", plain),
+                "a word table is accepted, as for Llama data outside the packed layout, and the reference ignores it");
+    }
+
+    @Test void specialTokensFollowLlamaCpp() {
+        var gpt2 = prepare("gpt-2");
+        var raw = new EncodeOptions(false, false);
+        int[] literal = gpt2.encode("<|endoftext|>", raw);
+        assertTrue(literal.length > 1, "a control token is text unless special parsing is on");
+        assertArrayEquals(new int[] {260}, gpt2.encode("<|endoftext|>", new EncodeOptions(false, true)));
+        assertArrayEquals(new int[] {261, 258}, gpt2.encode("<tool> the", raw), "a user-defined token is always split");
+        assertTrue(gpt2.isEndOfGeneration(260));
+        assertEquals("<tool>", gpt2.decode(new int[] {261}, false));
+        assertEquals("", gpt2.decode(new int[] {260}, false));
+        assertEquals("<|endoftext|>", gpt2.decode(new int[] {260}, true));
+        assertTrue(prepare("gpt-2").isEndOfGeneration(260));
+        var named = Tokenizer.prepare(definition("gpt-2", Map.of(), false, "</s>"));
+        assertTrue(named.isEndOfGeneration(262), "llama.cpp treats </s> as a control end token by name");
+        assertArrayEquals(new int[] {262}, named.encode("</s>", new EncodeOptions(false, true)));
+        var ambiguous = definition("gpt-2", Map.of(), false, "<|fim_prefix|>", "<PRE>");
+        assertThrows(IllegalArgumentException.class, () -> Tokenizer.prepare(ambiguous),
+                "llama.cpp picks one of two spellings by hash order");
+    }
+
+    @Test void missingBytesAreRefusedUnlessSkipped() {
+        var tokenizer = Tokenizer.prepare(definition("smollm", Map.of(), true));
+        var failure = assertThrows(IllegalArgumentException.class, () -> tokenizer.encode("a\u0004b", new EncodeOptions(false, false)));
+        assertEquals(TokenizerFailure.Code.UNREPRESENTABLE_INPUT, ((TokenizerFailure) failure).code());
+        assertEquals(1, ((TokenizerFailure) failure).position());
+        assertArrayEquals(new int[] {'a', 'b'}, tokenizer.encode("a\u0004b", new EncodeOptions(false, false, true)));
+        assertArrayEquals(new int[] {'a', 'b'}, tokenizer.encode("ab", new EncodeOptions(false, false)));
+        var surrogate = assertThrows(IllegalArgumentException.class, () -> tokenizer.encode("a\uD800", new EncodeOptions(false, false)));
+        assertEquals(TokenizerFailure.Code.MALFORMED_INPUT, ((TokenizerFailure) surrogate).code());
+    }
+
+    @Test void decodingTidiesSpacesOnlyWhereTheFamilyDoes() {
+        int[] ids = prepare("gpt-2").encode("a .", new EncodeOptions(false, false));
+        assertEquals("a.", prepare("gpt-2").decode(ids, false));
+        assertEquals("a .", prepare("smollm").decode(ids, false));
+        assertEquals("a .", Tokenizer.prepare(definition("gpt-2", Map.of("clean_spaces", false), false)).decode(ids, false));
+        var stream = prepare("smollm").newDecoder(false);
+        assertEquals("a .", stream.accept(ids) + stream.finish());
+    }
+
+    @Test void identityCoversFamilyAndSettings() {
+        String gpt2 = prepare("gpt-2").definitionId();
+        assertTrue(gpt2.startsWith(TokenizerDefinition.BPE_SCHEMA + ":"));
+        assertNotEquals(gpt2, prepare("smollm").definitionId());
+        assertNotEquals(gpt2, Tokenizer.prepare(definition("gpt-2", Map.of("add_bos_token", true), false)).definitionId());
+        assertEquals(gpt2, prepare("gpt-2").definitionId());
+    }
+
+    @Test void unsupportedDefinitionsAreRefused() {
+        assertThrows(IllegalArgumentException.class, () -> Tokenizer.prepare(definition("qwen-unknown", Map.of(), false)));
+        assertThrows(IllegalArgumentException.class, () -> Tokenizer.prepare(definition("gpt-2", Map.of("add_space_prefix", true), false)));
+        assertThrows(IllegalArgumentException.class, () -> Tokenizer.prepare(definition("gpt-2", Map.of("normalizer.lowercase", true), false)));
+        assertThrows(IllegalArgumentException.class, () -> new TokenizerDefinition("llama", "gpt-2", Map.of(),
+                new String[] {"a"}, new int[] {1}, new String[0], 0, 0));
+    }
+}

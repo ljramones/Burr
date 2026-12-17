@@ -4,7 +4,9 @@ package org.dynamisengine.burr;
 public interface TokenizerFailure {
     enum Code {
         INVALID_DEFINITION, IDENTITY_MISMATCH, UNSUPPORTED_RULE, INCOMPATIBLE_OPTIONS,
-        MALFORMED_INPUT, UNKNOWN_ID, LIMIT_EXCEEDED, INVALID_STREAM_STATE
+        MALFORMED_INPUT, UNKNOWN_ID, LIMIT_EXCEEDED, INVALID_STREAM_STATE,
+        /** The text has a byte that the vocabulary has no token for. See {@link EncodeOptions#skipMissingBytes()}. */
+        UNREPRESENTABLE_INPUT
     }
 
     enum Unit { NONE, UTF16_INDEX, TOKEN_INDEX, MERGE_RANK }

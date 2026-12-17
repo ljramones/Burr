@@ -15,7 +15,8 @@ import static org.dynamisengine.burr.Llama3CharacterClasses.*;
 import static org.dynamisengine.burr.TokenizerFailure.Code.*;
 import static org.dynamisengine.burr.TokenizerFailure.Unit.*;
 
-/** Immutable CPU tokenizer for the qualified Llama 3.1 byte-level BPE profile.
+/** Immutable CPU tokenizer for byte-level BPE: the qualified Llama 3.1 profile, and the families in
+ * {@link TokenizerDefinition} served by the general path.
  *
  * <p>Any number of threads may share one. {@link #encode} keeps nothing between calls. To encode many texts for one
  * owner, {@link #newEncoder()} is faster because it remembers words.
@@ -37,7 +38,10 @@ public final class Tokenizer {
     private final Map<Long,Integer> mergeRanks;
     private final Pattern controls;
 
-    private final String definitionDigest;
+    private final String definitionDigest, schema;
+    /** Null for the qualified Llama 3.1 profile. */
+    private final GeneralEncoder general;
+    private final boolean cleanSpaces;
     /** Null when the definition does not fit the packed layout. */
     private final PackedEncoder.Vocabulary vocabulary;
     private final boolean vector;
@@ -65,9 +69,29 @@ public final class Tokenizer {
     }
 
     /** Versioned digest of the effective definition. Independent of per-call options. */
-    public String definitionId() { return TokenizerDefinition.SCHEMA + ":" + definitionDigest; }
+    public String definitionId() { return schema + ":" + definitionDigest; }
 
     private Tokenizer(TokenizerDefinition definition) {
+        schema = definition.schema();
+        cleanSpaces = definition.cleanSpaces();
+        vector = PackedEncoder.vectorModule();
+        if (definition.profile() != null) {
+            general = new GeneralEncoder(definition.profile(), definition.vocabulary(), definition.tokenTypes(), definition.merges(), definition.eos());
+            tokens = general.tokens;
+            types = general.types;
+            tokenIds = general.ids;
+            bos = definition.bos();
+            eos = definition.eos();
+            endOfText = endOfMessage = endOfTurn = -1;
+            mergeRanks = null;
+            mergedIds = null;
+            controls = null;
+            definitionDigest = definition.identity();
+            // The packed encoder splits text by Llama 3's rules, so other families never use it.
+            vocabulary = null;
+            return;
+        }
+        general = null;
         tokens = definition.vocabulary();
         types = definition.tokenTypes();
         String[] merges = definition.merges();
@@ -93,7 +117,8 @@ public final class Tokenizer {
         }
         this.bos=requiredControl("<|begin_of_text|>"); this.eos=eos;
         endOfText=requiredControl("<|end_of_text|>"); endOfMessage=requiredControl("<|eom_id|>"); endOfTurn=requiredControl("<|eot_id|>");
-        if (this.bos!=bos || eos!=endOfTurn) throw new InvalidArgument(INVALID_DEFINITION, "Unexpected Llama 3.1 BOS/EOS metadata");
+        // Instruct files end on <|eot_id|>; base files, such as Llama 3.2's, on <|end_of_text|>.
+        if (this.bos!=bos || (eos!=endOfTurn && eos!=endOfText && eos!=endOfMessage)) throw new InvalidArgument(INVALID_DEFINITION, "Unexpected Llama 3.1 BOS/EOS metadata");
         for (int b=0; b<256; b++) byteIds[b]=requiredNormal(String.valueOf(BYTE_CHARS[b]));
         mergeRanks=HashMap.newHashMap(merges.length);
         mergedIds=new int[merges.length];
@@ -109,8 +134,10 @@ public final class Tokenizer {
         definitionDigest = definition.identity();
         controls=Pattern.compile(String.join("|",special.stream().map(Pattern::quote).toList()));
         vocabulary = PackedEncoder.Vocabulary.of(tokens, merges, id -> tokenBytes(id, false));
-        vector = PackedEncoder.vectorModule();
     }
+
+    /** Whether decoding tidies spaces before punctuation. */
+    boolean cleanSpaces() { return cleanSpaces; }
 
     /** Which code encodes ordinary text here. VECTOR needs the JVM option --add-modules jdk.incubator.vector. */
     public EncoderPath encoderPath() {
@@ -145,6 +172,7 @@ public final class Tokenizer {
     public int vocabularySize() { return tokens.length; }
     public boolean isEndOfGeneration(int token) {
         if (token < 0 || token >= tokens.length) throw new UnknownId(0);
+        if (general != null) return general.endOfGeneration.contains(token);
         return token==endOfText || token==endOfMessage || token==endOfTurn;
     }
 
@@ -187,6 +215,7 @@ public final class Tokenizer {
 
     /** The original scalar implementation, kept to check the others. */
     int[] encodeReference(String text, EncodeOptions options) {
+        if (general != null) return general.encode(text, bos, options);
         var output=new ArrayList<Integer>();
         if (options.addBos()) output.add(bos);
         int start=0;
@@ -209,6 +238,7 @@ public final class Tokenizer {
 
     byte[] tokenBytesAt(int token, boolean renderSpecial, long position) {
         if (token < 0 || token >= tokens.length) throw new UnknownId(position);
+        if (general != null) return general.tokenBytes(token, renderSpecial);
         String piece=tokens[token];
         if (types[token]==CONTROL) return renderSpecial ? piece.getBytes(StandardCharsets.UTF_8) : new byte[0];
         byte[] bytes=new byte[piece.length()];
@@ -230,6 +260,7 @@ public final class Tokenizer {
         var bytes=new ByteArrayOutputStream();
         if (ids == null) throw new InvalidArgument(MALFORMED_INPUT, "Missing token sequence");
         for (int i = 0; i < ids.length; i++) bytes.writeBytes(tokenBytesAt(ids[i], renderSpecial, i));
+        if (!cleanSpaces) return bytes.toString(StandardCharsets.UTF_8);
         return bytes.toString(StandardCharsets.UTF_8)
                 .replace(" .",".").replace(" ?","?").replace(" !","!").replace(" ,",",")
                 .replace(" ' ","'").replace(" 'm","'m").replace(" 's","'s").replace(" 've","'ve").replace(" 're","'re");

@@ -1,0 +1,149 @@
+package org.dynamisengine.burr;
+
+import java.io.*;
+import java.nio.*;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+
+/** Development check for 0.3.0: Llama 3.1 identity and IDs unchanged; general families against llama.cpp. */
+public final class ProfileCheck {
+    public static void main(String[] a) throws Exception {
+        List<String> texts = new ArrayList<>();
+        if (!a[0].equals("decode")) for (String line : Files.readAllLines(Path.of(a[2]))) texts.add(new String(HexFormat.of().parseHex(line), StandardCharsets.UTF_8));
+        if (a[0].equals("llama")) llama(Path.of(a[1]), texts);
+        else if (a[0].equals("decode")) decode(Path.of(a[1]), a[2], a[3], a[4]);
+        else general(Path.of(a[1]), texts, a[3], a[4]);
+    }
+
+    static void llama(Path bin, List<String> texts) throws Exception {
+        String[] tokens, merges; int[] types; int bos, eos;
+        try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(bin)))) {
+            bos = in.readInt(); eos = in.readInt();
+            tokens = new String[in.readInt()]; types = new int[tokens.length];
+            for (int i = 0; i < tokens.length; i++) { tokens[i] = text(in); types[i] = in.readInt(); }
+            merges = new String[in.readInt()];
+            for (int i = 0; i < merges.length; i++) merges[i] = text(in);
+        }
+        var tokenizer = Tokenizer.prepare(new TokenizerDefinition("gpt2", "llama-bpe", Map.of(), tokens, types, merges, bos, eos));
+        System.out.println("llama 3.1 identity " + tokenizer.definitionId() + " path " + tokenizer.encoderPath());
+        var general = new GeneralEncoder(Profile.LLAMA3, tokens, types, merges, eos);
+        long ids = 0, t0 = System.nanoTime(); int differ = 0, reference = 0;
+        for (int parse = 0; parse < 2; parse++) {
+            var options = new EncodeOptions(parse == 1, parse == 1);
+            for (String text : texts) {
+                int[] want = tokenizer.encode(text, options);
+                ids += want.length;
+                if (!Arrays.equals(want, general.encode(text, bos, options))) differ++;
+                if (!Arrays.equals(want, tokenizer.encodeReference(text, options))) reference++;
+            }
+        }
+        System.out.printf("llama 3.1 texts=%d ids=%d general-path differs=%d reference differs=%d (%d ms)%n", texts.size() * 2, ids, differ, reference, (System.nanoTime() - t0) / 1_000_000);
+    }
+
+    static void decode(Path file, String idFile, String dec0, String dec1) throws Exception {
+        var tokenizer = open(file);
+        List<String> lines = Files.readAllLines(Path.of(idFile));
+        int differ = 0, stream = 0, shown = 0;
+        for (int special = 0; special < 2; special++) {
+            List<String> want = Files.readAllLines(Path.of(special == 0 ? dec0 : dec1));
+            for (int i = 0; i < lines.size(); i++) {
+                int[] ids = lines.get(i).isBlank() ? new int[0] : Arrays.stream(lines.get(i).trim().split(" ")).mapToInt(Integer::parseInt).toArray();
+                String expected = new String(HexFormat.of().parseHex(want.get(i)), StandardCharsets.UTF_8);
+                String got = tokenizer.decode(ids, special == 1);
+                if (!got.equals(expected)) { differ++; if (shown++ < 3) System.out.println("  decode differs #" + i + " special=" + special + "\n    want " + want.get(i) + "\n    got  " + HexFormat.of().formatHex(got.getBytes(StandardCharsets.UTF_8))); }
+                var d = tokenizer.newDecoder(special == 1);
+                var b = new StringBuilder();
+                for (int id : ids) b.append(d.accept(new int[] {id}));
+                b.append(d.finish());
+                if (!b.toString().equals(got)) stream++;
+            }
+        }
+        System.out.printf("  decodes=%d differ=%d stream-differs=%d%n", lines.size() * 2, differ, stream);
+    }
+
+    static Tokenizer open(Path file) throws Exception {
+        var kv = gguf(file);
+        String[] tokens = (String[]) kv.get("ggml.tokens"), merges = (String[]) kv.get("ggml.merges");
+        long[] t = (long[]) kv.get("ggml.token_type");
+        int[] types = new int[t.length];
+        for (int i = 0; i < t.length; i++) types[i] = (int) t[i];
+        var flags = new TreeMap<String, Boolean>();
+        for (String key : List.of("add_bos_token", "add_eos_token", "clean_spaces")) {
+            if (kv.get("ggml." + key) instanceof Long v) flags.put(key, v != 0);
+        }
+        int bos = ((Long) kv.get("ggml.bos_token_id")).intValue(), eos = ((Long) kv.get("ggml.eos_token_id")).intValue();
+        return Tokenizer.prepare(new TokenizerDefinition("gpt2", (String) kv.get("ggml.pre"), flags, tokens, types, merges, bos, eos));
+    }
+
+    static void general(Path file, List<String> texts, String oracle0, String oracle1) throws Exception {
+        var kv = gguf(file);
+        String[] tokens = (String[]) kv.get("ggml.tokens"), merges = (String[]) kv.get("ggml.merges");
+        long[] t = (long[]) kv.get("ggml.token_type");
+        int[] types = new int[t.length];
+        for (int i = 0; i < t.length; i++) types[i] = (int) t[i];
+        var flags = new TreeMap<String, Boolean>();
+        for (String key : List.of("add_bos_token", "add_eos_token", "clean_spaces")) {
+            if (kv.get("ggml." + key) instanceof Long v) flags.put(key, v != 0);
+        }
+        int bos = ((Long) kv.get("ggml.bos_token_id")).intValue(), eos = ((Long) kv.get("ggml.eos_token_id")).intValue();
+        var tokenizer = Tokenizer.prepare(new TokenizerDefinition("gpt2", (String) kv.get("ggml.pre"), flags, tokens, types, merges, bos, eos));
+        System.out.println(file.getFileName() + " pre=" + kv.get("ggml.pre") + " flags=" + flags + " identity " + tokenizer.definitionId() + " path " + tokenizer.encoderPath());
+        long ids = 0, t0 = System.nanoTime(); int differ = 0, refused = 0, shown = 0;
+        for (int parse = 0; parse < 2; parse++) {
+            List<String> want = Files.readAllLines(Path.of(parse == 0 ? oracle0 : oracle1));
+            for (int i = 0; i < texts.size(); i++) {
+                String text = texts.get(i);
+                int[] got = tokenizer.encode(text, new EncodeOptions(false, parse == 1, true));
+                ids += got.length;
+                String g = Arrays.stream(got).mapToObj(String::valueOf).reduce((x, y) -> x + " " + y).orElse("");
+                if (!g.equals(want.get(i).trim())) { differ++; if (shown++ < 3) System.out.println("  differs #" + i + " parse=" + parse + "\n    want " + want.get(i).trim() + "\n    got  " + g); }
+                try { tokenizer.encode(text, new EncodeOptions(false, parse == 1)); } catch (RuntimeException e) {
+                    if (e instanceof TokenizerFailure f && f.code() == TokenizerFailure.Code.UNREPRESENTABLE_INPUT) refused++; else throw e;
+                }
+            }
+        }
+        System.out.printf("  texts=%d ids=%d differ=%d refused-by-default=%d (%d ms)%n", texts.size() * 2, ids, differ, refused, (System.nanoTime() - t0) / 1_000_000);
+    }
+
+    static String text(DataInputStream in) throws IOException { return new String(in.readNBytes(in.readInt()), StandardCharsets.UTF_8); }
+
+    static Map<String, Object> gguf(Path path) throws IOException {
+        try (FileChannel ch = FileChannel.open(path)) {
+            ByteBuffer b = ch.map(FileChannel.MapMode.READ_ONLY, 0, Math.min(ch.size(), Integer.MAX_VALUE)).order(ByteOrder.LITTLE_ENDIAN);
+            if (b.getInt() != 0x46554747) throw new IOException("not GGUF");
+            b.getInt(); b.getLong();
+            long n = b.getLong();
+            Map<String, Object> kv = new HashMap<>();
+            for (long i = 0; i < n; i++) {
+                String key = str(b);
+                Object v = value(b, b.getInt());
+                if (key.startsWith("tokenizer.")) kv.put(key.substring(10), v);
+                else if (key.equals("general.name")) kv.put("general.name", v);
+            }
+            return kv;
+        }
+    }
+    static String str(ByteBuffer b) { byte[] x = new byte[(int) b.getLong()]; b.get(x); return new String(x, StandardCharsets.UTF_8); }
+    static Object value(ByteBuffer b, int t) {
+        switch (t) {
+            case 0: case 1: case 7: return (long) b.get();
+            case 2: case 3: return (long) b.getShort();
+            case 4: return b.getInt() & 0xffffffffL;
+            case 5: return (long) b.getInt();
+            case 6: return (double) b.getFloat();
+            case 8: return str(b);
+            case 10: case 11: return b.getLong();
+            case 12: return b.getDouble();
+            case 9: {
+                int et = b.getInt(); int n = (int) b.getLong();
+                if (et == 8) { String[] a = new String[n]; for (int i = 0; i < n; i++) a[i] = str(b); return a; }
+                if (et == 6) { float[] a = new float[n]; for (int i = 0; i < n; i++) a[i] = b.getFloat(); return a; }
+                long[] a = new long[n]; for (int i = 0; i < n; i++) a[i] = ((Number) value(b, et)).longValue(); return a;
+            }
+            default: throw new IllegalStateException("GGUF type " + t);
+        }
+    }
+
+}

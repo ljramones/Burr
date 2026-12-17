@@ -1,0 +1,119 @@
+package org.dynamisengine.burr;
+
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * A byte-level BPE family, as the pinned llama.cpp (b12977, llama-vocab.cpp) defines it: the splitting rules for its
+ * {@code tokenizer.ggml.pre} name, whether whole words are looked up before merging, and whether decoding tidies spaces.
+ *
+ * <p>Each rule is matched as llama.cpp matches it: on a copy of the text in which every character from 128 up stands for
+ * its class in {@link CharacterTable}, with each Unicode property replaced by those classes.
+ */
+final class Profile {
+    private static final String GPT2 = "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)";
+    private static final String LLAMA3_RULE = "(?:'[sS]|'[tT]|'[rR][eE]|'[vV][eE]|'[mM]|'[lL][lL]|'[dD])|"
+            + "[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+";
+
+    // llama.cpp's collapsed categories (unicode.cpp, unicode_regex_split): the stand-in for each class, and the ASCII
+    // characters that belong to it.
+    private static final String[][] PROPERTY = {
+            {"\\p{N}", "N"}, {"\\p{L}", "U,L,X"}, {"\\p{P}", "P"}, {"\\p{M}", "M"}, {"\\p{S}", "S"},
+            {"\\p{Lu}", "U"}, {"\\p{Ll}", "L"}, {"\\p{Lt}", "X"}, {"\\p{Lm}", "X"}, {"\\p{Lo}", "X"}};
+    private static final Map<String, String> STAND_IN = Map.of("N", "Ñ", "X", "Ò", "P", "Ó",
+            "M", "Ô", "S", "Õ", "U", "Ö", "L", "×");
+    private static final Map<String, String> ASCII = Map.of("N", "0-9", "X", "", "U", "A-Z", "L", "a-z",
+            "P", "!-#%-*,-/:-;?-@\\[-\\]_\\{\\}", "M", "", "S", "\\$\\+<->^`\\|\\~");
+
+    /** The families a definition may name. The qualified Llama 3.1 profile is separate and does not use this path. */
+    static final Map<String, Profile> GENERAL = Map.of(
+            "gpt-2", new Profile("gpt-2", false, true, GPT2),
+            "smollm", new Profile("smollm", false, false, "\\p{N}", GPT2));
+
+    /** Llama 3 through the general path, only to check the general path against the qualified one. */
+    static final Profile LLAMA3 = new Profile("llama-bpe", true, true, LLAMA3_RULE);
+
+    final String name;
+    final boolean wholeWords;
+    final boolean cleanSpaces;
+    final List<String> rules;
+    final Rule[] compiled;
+
+    record Rule(Pattern pattern, boolean classes) {}
+
+    private Profile(String name, boolean wholeWords, boolean cleanSpaces, String... rules) {
+        this.name = name;
+        this.wholeWords = wholeWords;
+        this.cleanSpaces = cleanSpaces;
+        this.rules = List.of(rules);
+        compiled = new Rule[rules.length];
+        for (int i = 0; i < rules.length; i++) compiled[i] = compile(rules[i]);
+    }
+
+    /** The stand-in character for a code point, as llama.cpp collapses it. */
+    static char standIn(int codePoint) {
+        if (codePoint < 128) return (char) codePoint;
+        return switch (CharacterTable.of(codePoint)) {
+            case CharacterTable.SPACE -> '\u000B';
+            case CharacterTable.NUMBER -> 'Ñ';
+            case CharacterTable.LETTER -> 'Ò';
+            case CharacterTable.PUNCTUATION -> 'Ó';
+            case CharacterTable.MARK -> 'Ô';
+            case CharacterTable.SYMBOL -> 'Õ';
+            case CharacterTable.UPPER -> 'Ö';
+            case CharacterTable.LOWER -> '×';
+            default -> 'Ð';
+        };
+    }
+
+    private static Rule compile(String rule) {
+        boolean classes = false;
+        for (String[] p : PROPERTY) classes |= rule.contains(p[0]);
+        if (!classes) return new Rule(Pattern.compile(javaClasses(rule)), false);
+        var out = new StringBuilder();
+        boolean inside = false;
+        for (int i = 0; i < rule.length(); i++) {
+            char c = rule.charAt(i);
+            if (c == '[' && (i == 0 || rule.charAt(i - 1) != '\\')) { out.append('['); inside = true; continue; }
+            if (inside && c == ']' && rule.charAt(i - 1) != '\\') { out.append(']'); inside = false; continue; }
+            if (c == '\\' && i + 3 < rule.length() && rule.charAt(i + 1) == 'p' && rule.charAt(i + 2) == '{') {
+                int close = rule.indexOf('}', i + 3);
+                String kinds = null;
+                if (close >= 0 && close <= i + 10) {
+                    for (String[] p : PROPERTY) if (p[0].equals(rule.substring(i, close + 1))) kinds = p[1];
+                }
+                if (kinds != null) {
+                    if (!inside) out.append('[');
+                    for (String k : kinds.split(",")) out.append(STAND_IN.get(k)).append(ASCII.get(k));
+                    if (!inside) out.append(']');
+                    i = close;
+                    continue;
+                }
+            }
+            out.append(c);
+        }
+        return new Rule(Pattern.compile(javaClasses(out.toString())), true);
+    }
+
+    /** ECMAScript reads '[' and '&' inside a character class literally. Java does not, so escape them. */
+    private static String javaClasses(String rule) {
+        var out = new StringBuilder();
+        boolean inside = false;
+        for (int i = 0; i < rule.length(); i++) {
+            char c = rule.charAt(i);
+            if (c == '\\' && i + 1 < rule.length()) { out.append(c).append(rule.charAt(++i)); continue; }
+            if (!inside && c == '[') {
+                inside = true;
+                out.append(c);
+                if (i + 1 < rule.length() && rule.charAt(i + 1) == '^') out.append(rule.charAt(++i));
+                if (i + 1 < rule.length() && rule.charAt(i + 1) == ']') { out.append("\\]"); i++; }
+                continue;
+            }
+            if (inside && (c == '[' || c == '&')) { out.append('\\').append(c); continue; }
+            if (inside && c == ']') inside = false;
+            out.append(c);
+        }
+        return out.toString();
+    }
+}

@@ -77,6 +77,7 @@ public final class StreamDecoder {
         pending = new byte[input.remaining()];
         input.get(pending);
         String text = chars.flip().toString();
+        if (!tokenizer.cleanSpaces()) return text;
         // Each stage implements one String.replace pass. Hold only a proper prefix of
         // that stage's pattern so a match can span two batches of committed tokens.
         for (int i = 0; i < FROM.length; i++) {
