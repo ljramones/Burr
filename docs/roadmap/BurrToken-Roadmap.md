@@ -1,0 +1,131 @@
+# BurrToken roadmap
+
+**Current roadmap · 18 December 2026**
+
+This is the working plan. The [16 December proposal](Burr-Roadmap.md) is the historical baseline. It is pinned by checksum in [`baseline.sha256`](../implementation/baseline.sha256), and its [PDF](Burr-Roadmap.pdf) is kept with it. Its detailed entry conditions, acceptance tests and exit criteria for T0–T7, 5x and Gates A–E still apply unchanged. This page adds status, records what has been delivered and adds T8. For progress and evidence by version, see the [implementation status](../implementation/STATUS.md).
+
+## Stages
+
+Status as of 18 December 2026. "Local" means a branch that has not been pushed.
+
+| Stage | Owner | Depends on | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| T0 · Freeze the reference | Burr and EI | A qualified EI commit | T0.1–T0.3 passed. T0.4 CPU timing record still open | [T0 record](../../qualification/t0/README.md) |
+| T1 · Scalar runtime | Burr | T0 | Passed, 16 December | [Contract](../../qualification/scalar/README.md) |
+| T2 · Streaming and independent parity | Burr | T1 | Passed, 16 December | [Qualification report](../../qualification/releases/0.1.0/qualification.json) |
+| T3 · Release | Burr; Larry approves | T2 | Done. Burr 0.1.0 published 18 December; download verified | [0.1.0 release record](../../qualification/releases/0.1.0/README.md) |
+| 5x · Adopt in EI | EI | T3 and EI's own prerequisites | EI records Gates A–E passed on Burr 0.1.0's staged bytes and a conditional approval for EI 0.4.0, both 16 December. EI 0.4.0 is not yet published | [EI handoff](EI-5x-handoff.md); EI `release/0.4.0` roadmap, Phase 5x row |
+| 5b-1 · Committed streaming | EI | EI Phase 4 and qualified 5x | Not started. EI Phase 4 is not yet complete | EI roadmap |
+| 5b-2 · Chat rendering | EI | 5b-1 | EI keeps chat rendering | EI roadmap |
+| T4 · One NNJava workload | Burr and NNJava | T3 and a named NNJava training workload | Not started. NNJava does not use BurrToken yet, and nothing is qualified | None |
+| T5 · More profiles | Burr, with each requesting consumer | A consumer's request and an independent oracle | 0.3.0 in development (branch `feature/profiles`) | [T5 below](#t5--more-profiles) |
+| T6 · Incremental encoding | Burr and EI | EI Phase 7 and qualified full encoding | Waiting for EI Phase 7 | None |
+| T7 · Measured speed work | Burr and EI | EI Phase 7b, after T6 | Waiting for EI Phase 7b. T7.1 not measured. Speed work already delivered in 0.2.0 is recorded separately below | [Delivered in 0.2.0](#delivered-in-020-separately-from-t7) |
+| T8 · Native compilation and distribution | Burr | A verified release | Started 18 December as development work (branch `feature/native`). Nothing native is released | [T8 below](#t8--native-compilation-and-distribution) |
+
+The order of dependencies is unchanged:
+- 5b-1 still needs EI Phase 4 and a qualified 5x.
+- EI keeps chat rendering in 5b-2.
+- T4 needs NNJava's named workload.
+- T5 needs a consumer's request.
+- T6 needs EI Phase 7.
+- T7 needs EI Phase 7b.
+- T8 adds no condition to EI 5x, 5b-1 or the next tokenizer-profile release.
+
+## Releases and consumers
+
+| Version | Contents | State on 18 December 2026 | Consumer |
+| --- | --- | --- | --- |
+| Burr 0.1.0 (`org.dynamisengine:burr`) | The qualified Llama 3.1 release | Published as GitHub release v0.1.0 (tag on `dd58e78`). A fresh download was byte-identical to the qualified staging | EI 0.4.0 pins it, from Phase 4 until Phase 5 |
+| BurrToken 0.2.0 (`org.dynamisengine:burrtoken`) | The packed encoder and the Vector API path. Llama 3.1 and 3.2 only | Published as GitHub release v0.2.0 (tag on `109b7cc`). Download verified. EI's full qualification was not run | No consumer has adopted it yet |
+| BurrToken 0.3.0 | Profiles: SmolLM2, GPT-2, Qwen3, gpt-oss | In development, local | Planned for EI Phase 5 and NNJava T4 |
+| BurrToken 0.4.0 | Qwen3 on the fast path, larger vocabularies | Planned | EI Phase 6 |
+| BurrToken 0.5.0 | SentencePiece: Gemma 3, Mistral | Planned | EI Phase 6, then 10 |
+
+**EI's plan, agreed with Larry on 17 December 2026:**
+- EI 0.4.0, Phase 4 and 5b-1 stay on Burr 0.1.0.
+- When Phase 5 opens, EI moves to 0.3.0 if it is released, otherwise to 0.2.0. Phase 5 closes on 0.3.0 at the latest.
+- Phase 6 needs 0.4.0 and 0.5.0.
+
+Each move needs a new pin and EI's gates rerun. Each release needs Larry's approval. Nothing goes to Maven Central this month.
+
+## Delivered in 0.2.0, separately from T7
+
+These came from library work on 17 December, ahead of EI Phase 7b. They are not a T7 result.
+
+- **Packed encoder.** It finds whole pieces with one comparison, hashes with a well-spread key and uses a packed merge table. It has a Vector API classification kernel and a scalar fallback that gives the same IDs. `Tokenizer.encode` uses it and keeps nothing between calls.
+- **Remembering encoder.** `newEncoder()` returns a `TokenEncoder` that remembers words until `clear()`. It belongs to one caller and one session.
+- **Shared word table.** `newEncoder(WordTable)` shares remembered words between encoders within one trusted job, such as bulk corpus preparation. It must not span users or sessions.
+- **Evidence.** In the scored benchmark of 17 December, on a repeated prompt, `encode` took 40 µs at 4K and 232 µs at 32K, and the remembering encoder 14 µs and 121 µs. The new-text half was interrupted, and its rerun is scheduled for the night of 18 December. The shared word table was not part of the scored run. See the [README](../../README.md#speed) and the [research note](../research/Burr-Packed-Encoder.md).
+
+What T7 still requires:
+- **T7.1:** the residual tokenization cost inside EI after T6, measured in EI's Phase 7b workload.
+- **T7.2–T7.4:** each proposed change judged against a predeclared EI workload and criterion, before any consumer depends on it.
+
+The 0.2.0 work satisfies none of these. Its packed encoder and Vector API path are candidates that T7 can evaluate.
+
+## T5 · More profiles
+
+A profile is added only when a consumer needs it, and it is qualified against its own oracle. The family survey of 17 December found that one general design copied from the pinned llama.cpp matched llama.cpp exactly on 16 vocabularies, byte-level BPE and SentencePiece alike. So adding a family is mostly data, and speed can follow where a consumer needs it.
+
+- **0.3.0** (branch `feature/profiles`) makes the profile a value and adds GPT-2, SmolLM2, Qwen3 (`qwen2`) and gpt-oss (`gpt-4o`).
+  - All four match llama.cpp exactly on 4,424 texts. So do Llama 3.2 and Llama 3.1, which keeps its identity.
+  - Bytes that the vocabulary cannot represent are refused by default. EI can ask for llama.cpp's behaviour, which drops them.
+  - Still to do before release: a paired speed screen for Llama 3.1, release qualification and Larry's approval.
+- **0.4.0** adds 18-bit IDs on the fast path, Qwen's splitting rules there and user-defined tokens. Check the larger layout on Llama 3.1 first.
+- **0.5.0** adds a separate SentencePiece encoder. Build the correct reference version first.
+- **Identity.** Each profile gets its own schema name beside `burr.llama31-bpe.v1`, which never changes meaning.
+
+**Exit per profile:** unchanged from the [baseline](Burr-Roadmap.md#t5--add-only-the-profiles-consumers-require).
+
+## T8 · Native compilation and distribution
+
+**Objective.** Reduce process start-up time and host memory for standalone deployments while preserving the following:
+- the Java 25 library;
+- exact tokenization;
+- explicit cache ownership.
+
+T8 can begin from any verified release, independently of T4–T7. It adds no condition to EI 5x, 5b-1 or the next tokenizer-profile release. The Java library remains the default and the reference.
+
+| Milestone | Deliverable and evidence | Status, 18 December 2026 |
+| --- | --- | --- |
+| T8.1 · Compatibility | Pin the GraalVM edition, JDK build, platform, toolchain and flags. Review Vector API support, resource discovery, class initialization and any required metadata. Start with macOS arm64. | Started:<br>• GraalVM CE 25.0.5.1 (Homebrew `graalvm` 25.6.5.1) on macOS arm64.<br>• No reflection or resource metadata was needed.<br>• The vector build needs `--add-modules jdk.incubator.vector -H:+VectorAPISupport`.<br>• Each build records its `native-image --version` output and exact command in `build-info.txt`.<br>• Not yet pinned for release. |
+| T8.2 · Native builds | Build scalar and vector variants from the same production sources. Verify the executed path and inspect generated code for the important vector operations. Document any fallback. | Both variants are built from the same sources with `-O3`, and each reports its executed path.<br>• The vector build was first about 3 times slower than scalar. The disassembly showed that Native Image had not inlined three one-line helpers in `VectorPlanes.trade`. Writing them out in place fixed it, with no change on the JVM.<br>• The vector build is now slightly faster than scalar.<br>• `-O3` is clearly faster than `-O2` in this CE build. No build used `-Ob`.<br>• Still to do: reduce allocation of about 0.3 MB per 32 KB encode, and check the other vector kernels. |
+| T8.3 · Standalone CLI | Provide a native encode/decode tool with explicit profile and options. Load definitions at runtime. Require no separately installed JVM. Keep model loading and chat rendering with consumers. | Not started |
+| T8.4 · Shared library | Define a versioned C ABI with documented lifecycle, UTF-8 and byte handling, result ownership, error reporting, concurrency and cleanup. Exercise it from a small C consumer. | Development version:<br>• `libburrtoken` with C ABI version 1.<br>• It reads tokenizer settings from GGUF headers only.<br>• Examples in C, C++, Python, Go and Rust match the Java library. |
+| T8.5 · Qualification | Run the conformance suite and the matched M4 Max comparison below. Report supported configurations and any limitations separately. | Conformance replay passed through the C ABI on both variants. The matched comparison has not been run. |
+| T8.6 · Distribution | Plan reproducible platform builds, CI smoke tests, manifests, checksums, clean installation and rollback. Keep the standard JAR available. Larry approves native publication separately. | Not started |
+
+A 17 December working draft numbered these milestones N1–N6, in the same order.
+
+**Qualification proposal.**
+
+The comparison:
+- Compare four builds on Larry's M4 Max under protocol v2: HotSpot Java 25, HotSpot with its AOT cache, Native Image scalar and Native Image vector.
+- Use the same consumer, tokenizer definition, options and corpus for each, and record each build's JVM or native identity and the route it actually takes.
+- Measure process launch, definition loading, first encode and sustained throughput separately.
+- Measure steady and peak resident memory, allocations and distribution size.
+- Report 4K and 32K, new and repeated text, and the default and retained state, each separately.
+
+Correctness and targets:
+- Require exact ordered IDs, decoded bytes, streaming, controls, errors and isolation against the pinned reference. Keep one implementation.
+- **Proposed target, awaiting Larry's approval:**
+  - at least 98% of matched, warmed HotSpot throughput at each depth for the corresponding route;
+  - demonstrable reductions in cold start-up and resident memory.
+- Predeclare the workloads, the minimum meaningful reductions and the noise rules before measuring.
+- The 17 December working draft records a related decision by Larry: a native build that starts faster but misses the throughput target ships only as a separate, clearly labelled fast-start edition, and it must meet every other criterion.
+
+**Ownership.** BurrToken owns library compatibility and its native deliverables. EI Phase 13 and Barista own their own executable builds and end-to-end measurements. A standalone tokenizer result cannot establish application-wide savings.
+
+**Known so far.** This was a rough development check on 18 December, on a Mac in normal use, encoding one 32 KB English text. It is not a qualification result.
+- The native scalar library started in under 1 ms and needed no warm-up.
+- It took about 185 µs per encode, and the fixed vector build about 181 µs. A warmed JVM took 71 µs on its scalar path and 61 µs on its vector path. That is below the proposed target.
+- Reading the tokenizer from a GGUF file took about 0.3 s in every build.
+- GraalVM CE offers no profile-guided optimization.
+- Oracle has [separated GraalVM from the Java release train](https://blogs.oracle.com/java/post/detaching-graalvm-from-the-java-ecosystem-train). Keep the Java build complete on its own, and keep the C ABI independent of GraalVM.
+
+References: [GraalVM Native Image](https://www.graalvm.org/jdk25/reference-manual/native-image/), [GraalVM 25 release notes](https://www.graalvm.org/release-notes/JDK_25/) and the [JDK 25 `java` command, including the AOT cache](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html). Verify the behaviour on the exact build selected for T8.
+
+## Synchronising with other roadmaps
+
+The proposed passages for the ExpressoInference, Barista, Cupping and Burr concept roadmaps are unchanged. They are in the [baseline's Sync section](Burr-Roadmap.md#sync-proposed-text-for-the-local-roadmaps). EI has since adopted 5x in its own roadmap, on its local `release/0.4.0` branch.

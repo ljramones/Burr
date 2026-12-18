@@ -88,6 +88,13 @@ New Burr takes 0.058 ms on similar documents, but with the Llama 3.1 vocabulary,
 
 The Mac was busier during this trial, so compare its rows only with each other.
 
+**In the released API (0.2.0, added 18 December 2026).** The trial above predates the final API, which separates these cases:
+- `Tokenizer.encode` uses the packed encoder and keeps nothing after it returns.
+- `newEncoder()` returns a `TokenEncoder` that remembers pieces until `clear()`. It belongs to one caller and one session.
+- `newEncoder(WordTable)` shares one table between encoders within a single trusted job, such as preparing a training corpus. It must never be shared between users or sessions.
+
+The scored benchmark measured `encode` and `newEncoder()`; the shared table was not part of it.
+
 ## What could come next
 
 The first two are needed before EI or NNJava can use this. The rest are estimates and have not been tested.
@@ -193,6 +200,8 @@ The shared table makes bulk work about 1.4 times faster. Merges fell from 3.7 mi
 | Find each piece | 2.3 |
 | Hash | 2.2 |
 | Look up and write IDs | 6.6 |
+
+**This breakdown is unreliable (flagged 18 December 2026).** The stages were timed by subtracting truncated loops, and the loop for stage 5 classified the text before calling the piece finder, which classified it again. Differences between those loops cannot be read as additive costs. So the 6.6 µs for lookup and writes also contains a second classification and loop overhead, and it is not a measurement of lookup. No corrected breakdown is available. The table is kept as it was measured. A later review of the timing code found this.
 
 ## Files
 

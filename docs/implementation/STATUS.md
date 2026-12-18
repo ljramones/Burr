@@ -1,8 +1,63 @@
-# Burr implementation status
+# BurrToken implementation status
+
+**18 December 2026.** Burr 0.1.0 and BurrToken 0.2.0 are published as [GitHub releases](https://github.com/ljramones/BurrToken/releases). A fresh download of each was verified against its reviewed checksums. The repository was renamed from `ljramones/Burr` to `ljramones/BurrToken`; the old address redirects. The current plan is the [BurrToken roadmap](../roadmap/BurrToken-Roadmap.md). The [16 December checkpoint](#history--16-december-2026-checkpoint) below is kept as history.
+
+## By version
+
+| Version | Passed | Open | Next owner |
+| --- | --- | --- | --- |
+| Burr 0.1.0 (`org.dynamisengine:burr`) | • T0.1–T0.3, T1, T2 and T3.1 qualification on 16 December, at `dd58e78`.<br>• Larry's release decision, then publication on 18 December as release v0.1.0.<br>• A fresh download was byte-identical to the qualified staging. [Release record](../../qualification/releases/0.1.0/README.md) | • T0.4 CPU timing record (see below).<br>• EI 0.4.0's remaining release conditions and its publication (see 5x below). | EI's Claude session for 5x; Larry for timing windows and EI release approval |
+| BurrToken 0.2.0 (`org.dynamisengine:burrtoken`) | • Published on 18 December as release v0.2.0 (tag on `109b7cc`).<br>• Its 19 class files are identical to the benchmarked build `2e2d35c`.<br>• Two identical builds; 22 unit tests; clean leak scan.<br>• The download was verified, and the Maven bundle installed into an empty repository. [Release record](../../qualification/releases/0.2.0/README.md) | • EI's full qualification command was not run for 0.2.0.<br>• No consumer has adopted it.<br>• The new-text half of the benchmark is still to be measured. | Burr for the benchmark; EI when Phase 5 changes its pin |
+| BurrToken 0.3.0 | In development on the local branch `feature/profiles`. GPT-2, SmolLM2, Qwen3 and gpt-oss profiles match llama.cpp on 4,424 texts | • Paired speed screen for Llama 3.1.<br>• Release qualification.<br>• Larry's approval. | Burr |
+| T8 native library | A development build on the local branch `feature/native`. The conformance replay passed through its C interface | Everything in [T8](../roadmap/BurrToken-Roadmap.md#t8--native-compilation-and-distribution); nothing native is released | Burr |
+
+Publication, download verification, adapter tests and consumer acceptance are separate steps, and each version has only the ones listed above.
+
+## Consumers
+
+**ExpressoInference.** EI's local branch `release/0.4.0` (`80cd27f`) and its 5x branch `p5x/burr-adapter` (`5061429`) both pin `org.dynamisengine:burr:0.1.0`. EI's installer pins the 0.1.0 Maven bundle by SHA-256 `32ccabd0…`, which matches the published file.
+
+EI's own Phase 5x record on `release/0.4.0` covers three points:
+- **Gates A–E.** On 16 December, Gates A–E passed on Burr 0.1.0's staged bytes. That includes the four live captures, byte-identical (28 of 28 files).
+- **Approval.** Larry approved 5x for EI 0.4.0, subject to three conditions:
+  1. Burr 0.1.0's published files must be byte-identical to the qualified staged files. Burr's download check met this on 18 December.
+  2. The 0.4.0 release build must pass Gate C on its own jar.
+  3. Gate E timing must be recorded under protocol v2.
+- **Not yet done.** This repository has no record of conditions 2 and 3, and EI 0.4.0 has not been published.
+
+Until then:
+- The four live captures keep their original identities: 4K default, 4K fast exact, 32K default and 32K fast exact. See the [EI handoff](../roadmap/EI-5x-handoff.md).
+- EI stays on Burr 0.1.0 through Phase 4.
+- 5b-1 still needs EI Phase 4 and a qualified 5x, and EI keeps chat rendering in 5b-2.
+
+**NNJava.** No NNJava branch uses BurrToken. T4 needs a named training workload, its dataset preparation and an exportable checkpoint. Nothing is qualified.
+
+## Open items
+
+- **T0.4 CPU timing.** The [T0 record](../../qualification/t0/README.md) still lists T0.4 as open. The scored benchmark of 17 December timed Burr 0.1.0 on 4K and 32K prompts, but it has not been reconciled with T0.4's prepared-workload procedure.
+- **New-text benchmark.** On 17 December, macOS background work stopped the new-text windows twice. Their rerun is scheduled for the night of 18 December. Until it is scored, the published figures cover repeated prompts only.
+- **Release qualification for 0.2.0.** The EI release-qualification command was not run for 0.2.0. Run it, or its 0.3.0 successor, before EI changes its pin.
+
+## Resume
+
+From the repository root:
+- `git status --short --branch`
+- `shasum -a 256 -c docs/implementation/baseline.sha256`
+- `./mvnw clean verify`
+
+To check a release, download its assets and `SHA256SUMS` into an empty folder and run `shasum -a 256 -c SHA256SUMS`. Compare the result with the reviewed record under `qualification/releases/<version>/`.
+
+## Governing documents
+
+The concept, design, roadmap proposal, roadmap handoff and implementation commission are pinned by [`baseline.sha256`](baseline.sha256). The 16 December roadmap proposal is the historical baseline. The [current roadmap](../roadmap/BurrToken-Roadmap.md) records progress against it. [Concept](../concept/Burr-Concept.md) · [Design](../design/Burr-Design.md) · [Roadmap proposal](../roadmap/Burr-Roadmap.md) · [Roadmap handoff](../roadmap/Burr-Roadmap-Handoff.md) · [Commission](Burr-Codex-Commission.md)
+
+## History · 16 December 2026 checkpoint
+
+Kept as written on 16 December. Its next actions and the timing reservation it mentions are superseded by the sections above.
 
 **16 December 2026.** Burr 0.1.0 passed standalone CPU qualification on `implementation/t0-t3` at `dd58e7885a6511bd92e77fe58eac11b5e7bacd76`. Later documentation commits record evidence for those bytes. The branch started at `main@69fe397` and preserved the existing extraction under `2a2f9c0`. The release, timing measurements and formal EI gates remain open.
 
-## Checkpoint
+### Checkpoint
 
 | Item | Result and next action |
 | --- | --- |
@@ -16,12 +71,12 @@
 
 Gate C has four pending live comparisons: 4K default, 4K fast exact, 32K default and 32K fast exact. They require Larry’s go and the GPU lock. Use the original four captures and bind each comparison to its verified prefill IDs. Keep EI v0.3.0 as the rollback release. Phase 4 and Larry’s separate 5x decision remain prerequisites for 5b-1.
 
-## Resume
+### Resume
 
 From the repository root, run `git status --short --branch` and `(cd .release-staging/dd58e78 && shasum -a 256 -c SHA256SUMS)`. Compare that inventory with the [reviewed inventory](../../qualification/releases/0.1.0/SHA256SUMS). A fresh checkout can reproduce the identical artifacts from the tested commit using the release instructions. For a portable development check, run `./mvnw clean verify`.
 
 After T3, give 5x priority. T4 needs a named NNJava training workload, its dataset preparation and an exportable checkpoint. Run that workload’s single/batch encoding, packing, mask, position, label, reload and export comparisons. T5 starts with a consumer-requested profile and independent oracle. T6 and T7 wait for EI Phase 7 and Phase 7b respectively. The first checks are equivalence after edits for T6 and residual-cost measurements with predeclared criteria for T7. [Roadmap](../roadmap/Burr-Roadmap.md)
 
-## Governing documents
+### Governing documents
 
 The concept and roadmap were reconciled at `217d06a`. The design was introduced at `482b1a2`. The roadmap handoff is proposal 0.1, and the implementation commission is revision 1. Run `shasum -a 256 -c docs/implementation/baseline.sha256` from the repository root to verify the files. [Concept](../concept/Burr-Concept.md) · [Design](../design/Burr-Design.md) · [Roadmap handoff](../roadmap/Burr-Roadmap-Handoff.md) · [Commission](Burr-Codex-Commission.md)
