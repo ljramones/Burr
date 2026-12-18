@@ -116,6 +116,17 @@ Run `./mvnw clean verify` with JDK 25 to build the runtime and run the JUnit 5 t
 
 The application supplies the Llama 3.1 tokenizer data (vocabulary and merges from the model's GGUF file). BurrToken encodes text, decodes bytes and streams committed IDs. See the [Java API and usage example](qualification/scalar/README.md), [implementation status](docs/implementation/STATUS.md), [0.2.0 release evidence](qualification/releases/0.2.0/README.md), [0.1.0 release evidence](qualification/releases/0.1.0/README.md) and [portable conformance suite](qualification/conformance/README.md).
 
+## Native library and other languages
+
+On this branch, GraalVM Native Image compiles BurrToken into `libburrtoken`, a shared library with a C interface that needs no JVM. The [examples](examples/README.md) use it from C, C++, Python, Go and Rust. On the Llama 3.1 conformance replay and the examples' texts, it gives exactly the Java library's IDs.
+
+```sh
+native/build.sh                               # needs GraalVM for JDK 25
+examples/run-all.sh /path/to/model.gguf       # every example, compared with the Java library
+```
+
+`native/build.sh --vector` builds with the Vector API. In Native Image, that build is currently slower than the default scalar build. See [native/README.md](native/README.md) for the C interface, the checks and a rough speed comparison. The native library is a development build (roadmap T8) and has not been released.
+
 ## Supported tokenizer families
 
 BurrToken reads no model files itself. The caller passes the vocabulary, token types and merges from a GGUF file (or a
