@@ -11,7 +11,8 @@ You need GraalVM for JDK 25 with `native-image`. With Homebrew, `brew install gr
 ```sh
 export GRAALVM_HOME="$(brew --prefix graalvm)/libexec/graalvm.jdk/Contents/Home"
 native/build.sh            # scalar encoder (default)
-native/build.sh --vector   # with the incubating Vector API (experimental)
+native/build.sh --vector   # with the incubating Vector API
+native/build.sh -O2        # another optimization level: -Ob, -O1, -O2 or -O3 (default -O3)
 ```
 
 The script builds the Java library from this checkout, compiles the C entry points in `native/src` and runs `native-image --shared -O3`. The result goes to `target/native/scalar/` or `target/native/vector/`:
@@ -21,14 +22,31 @@ The script builds the Java library from this checkout, compiles the C entry poin
 | `libburrtoken.dylib` (`.so` on Linux) | The library, about 19 MB (scalar) or 21 MB (vector) |
 | `burrtoken.h` | The public header, a copy of [`include/burrtoken.h`](include/burrtoken.h) |
 | `libburrtoken.h`, `graal_isolate.h` and their `_dynamic` variants | Headers that Native Image generates; the build checks that `burrtoken.h` agrees with them |
+| `build-info.txt` | The `native-image --version` output, the source revision, `NATIVE_IMAGE_OPTIONS` and the exact command |
 
-Extra `native-image` options can be passed in `NATIVE_IMAGE_OPTIONS`. The build targets the portable `armv8.1-a` CPU level. `-march=native` made no measurable difference here.
+Extra `native-image` options can be passed in `NATIVE_IMAGE_OPTIONS`. The build targets the portable `armv8.1-a` CPU level. `-march=native` made no measurable difference here. On macOS the library is named `@rpath/libburrtoken.dylib`, so a program finds it through its own rpath.
+
+In GraalVM CE 25.0.5.1, `-O3` is clearly faster than the default `-O2`, and it makes the library larger (13.1 MB scalar at `-O2`):
+
+| Build | `-O2` | `-O3` |
+| --- | --- | --- |
+| Scalar, encode | 228 µs | 186 µs |
+| Vector before the fix below, encode | 2,830 µs | 590 µs |
 
 ### The Vector API flag
 
 `--vector` adds the `jdk.incubator.vector` module and Native Image's `-H:+VectorAPISupport`. The library then uses BurrToken's vector encoder, and `burr_encoder_path` reports `BURR_PATH_VECTOR`. Without the flag the module is absent, and the library uses the scalar encoder, as the Java library does on a JVM started without the module.
 
-The vector build gives the same IDs, but in GraalVM CE 25.0.5.1 it is slower than the scalar build. In the rough check below, it took about 3 times as long per encode, so the scalar build is the default. The likely cause is that some of the vector operations BurrToken uses are not compiled into vector instructions by Native Image. Finding which ones is the next T8.2 step.
+The vector build gives the same IDs as the scalar build and is now slightly faster, 182 µs against 186 µs per encode. The scalar build stays the default because the Vector API is still incubating and the vector build is larger, 21 MB against 19 MB.
+
+At first the vector build was about 3 times slower than scalar, at 590 µs. The disassembly showed why. Native Image did not inline three small helpers in `VectorPlanes.trade` (`load`, `up` and `down`), each one line long. A vector that crosses a call that was not inlined is allocated on the heap and loses its exact type. So inside `trade`, every vector operation ran as a library call rather than as instructions:
+
+| `VectorPlanes.trade` | Instructions | NEON instructions | Calls |
+| --- | --- | --- | --- |
+| With the three helpers | 5,728 | 45 | 283, including 48 to `VectorSupport.binaryOp` |
+| Helpers written out in place | 344 | 104 | 10, none to `VectorSupport` |
+
+Writing the helpers out in place fixed this. On a JVM the change makes no difference, because HotSpot inlines them; before and after it, vector encodes took 61 µs and scalar 71 µs. The fix does not depend on the optimization level: these builds already used `-O2` or `-O3`, not `-Ob`. To reproduce the disassembly, keep the function names with `NATIVE_IMAGE_OPTIONS="-H:+UnlockExperimentalVMOptions -H:-DeleteLocalSymbols"`, then run `objdump -d --disassemble-symbols=<name>`.
 
 ## Use
 
@@ -84,21 +102,22 @@ The conformance jar is attached to the [0.2.0 release](https://github.com/ljramo
 
 ## Speed: a rough development check, not a benchmark
 
-This was measured on 18 December 2026 on the M4 Max while other work was running. Each figure is the median of 400 encodes of one 32 KB English text, one thread, using the Llama 3.2 tokenizer and the 0.3.0 development sources. The JVM figures follow 3,000 warm-up encodes. Treat the numbers only as a rough guide; T8.5 will measure under the benchmark protocol.
+This was measured on 18 December 2026 on the M4 Max while other work was running. Each figure is the median of 400 encodes of one 32 KB English text, one thread, using the Llama 3.2 tokenizer and the 0.3.0 development sources, after the vector fix above. The JVM figures follow 3,000 warm-up encodes. Treat the numbers only as a rough guide; T8.5 will measure under the benchmark protocol.
 
-| Build | Runtime start | First encode | Encode, steady | Remembering encoder |
-| --- | --- | --- | --- | --- |
-| Native scalar, `-O3` | under 1 ms | 0.3 ms | 185 µs | 153 µs |
-| Native vector, `-O3` | under 1 ms | 0.7 ms | 594 µs | 568 µs |
-| JVM (Temurin 25), scalar | JVM start not measured | 4 ms | 71 µs | 44 µs |
-| JVM (Temurin 25), vector | JVM start not measured | 73 ms | 55 µs | 35 µs |
+| Build | Runtime start | First encode | Encode, steady | Remembering encoder | Encode, mean over 1 s |
+| --- | --- | --- | --- | --- | --- |
+| Native scalar, `-O3` | under 1 ms | 0.3 ms | 185 µs | 152 µs | 192 µs |
+| Native vector, `-O3` | under 1 ms | 0.3 ms | 181 µs | 149 µs | 188 µs |
+| JVM (Temurin 25), scalar | JVM start not measured | 4 ms | 71 µs | 44 µs | not measured |
+| JVM (Temurin 25), vector | JVM start not measured | 70 ms | 61 µs | 35 µs | not measured |
 
 Reading the tokenizer from the GGUF file took 0.26 to 0.3 s in every build.
 
 What this shows so far:
 - The native library starts at once and needs no warm-up.
 - Once warm, a long-running JVM process is still about 2.5 to 4.5 times faster per encode.
-- The native vector build is the slowest native option until the vector issue above is fixed.
+- The native vector build is now as fast as the native scalar build, slightly ahead.
+- An encode allocates about 0.3 MB for a 32 KB text, so the native library collects a young generation about every 30 ms. The first few collections pause for about 11 ms, while the tokenizer's tables are copied to the old generation. Later ones pause for under 0.1 ms, so the mean over one second is only about 4% above the median. Reducing that allocation is a T8.2 task.
 
 GraalVM Community Edition has no profile-guided optimization, which may account for part of the gap.
 

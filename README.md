@@ -125,7 +125,7 @@ native/build.sh                               # needs GraalVM for JDK 25
 examples/run-all.sh /path/to/model.gguf       # every example, compared with the Java library
 ```
 
-`native/build.sh --vector` builds with the Vector API. In Native Image, that build is currently slower than the default scalar build. See [native/README.md](native/README.md) for the C interface, the checks and a rough speed comparison. The native library is a development build (roadmap T8) and has not been released.
+`native/build.sh --vector` builds with the incubating Vector API. In Native Image it now runs about as fast as the default scalar build. See [native/README.md](native/README.md) for the C interface, the checks and a rough speed comparison. The native library is a development build (roadmap T8) and has not been released.
 
 ## Supported tokenizer families
 

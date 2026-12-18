@@ -6,7 +6,7 @@ Java programs use the BurrToken jar directly; see the [main README](../README.md
 
 ## Before you start
 
-1. Build the native library: `native/build.sh`, as described in [native/README.md](../native/README.md#build). Add `--vector` for the experimental vector build.
+1. Build the native library: `native/build.sh`, as described in [native/README.md](../native/README.md#build). Add `--vector` for the build with the incubating Vector API.
 2. Have a GGUF file whose tokenizer BurrToken supports, such as Llama 3.1 or 3.2, Qwen3 or gpt-oss. Only the tokenizer settings in the file's header are read. No model data is in this repository.
 
 In the commands below, `LIB` is the library's folder, for example `"$PWD/target/native/scalar"`, run from the repository root.
