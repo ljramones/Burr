@@ -48,6 +48,24 @@ At first the vector build was about 3 times slower than scalar, at 590 µs. The 
 
 Writing the helpers out in place fixed this. On a JVM the change makes no difference, because HotSpot inlines them; before and after it, vector encodes took 61 µs and scalar 71 µs. The fix does not depend on the optimization level: these builds already used `-O2` or `-O3`, not `-Ob`. To reproduce the disassembly, keep the function names with `NATIVE_IMAGE_OPTIONS="-H:+UnlockExperimentalVMOptions -H:-DeleteLocalSymbols"`, then run `objdump -d --disassemble-symbols=<name>`.
 
+#### GraalVM 25.7.0-dev
+
+The 25.7 compiler changelog lists Vector API support for economy compilation (`-Ob`) on AArch64 (GR-81861). On 18 December, the development build `25.7.0-dev-20261218_0205` was compared with 25.6.5.1. Both used the same sources and options, and every library passed the conformance replay before timing. The figures are encode medians for the 32 KB text, three alternating rounds:
+
+| Build | 25.6.5.1 | 25.7.0-dev |
+| --- | --- | --- |
+| Scalar, `-O3` | 186 µs | 183 µs |
+| Vector, `-O3` | 182 µs | 180 µs |
+| Vector, `-O3`, before the fix above | 589 µs | 583 µs |
+| Scalar, `-Ob` | 251 µs | 251 µs |
+| Vector, `-Ob` | 4,585 µs | 3,109 µs |
+
+- At `-O3`, 25.7 makes little difference, and the generated `VectorPlanes` code is the same.
+- 25.7 does not inline the helpers by itself: before the fix, `trade` still makes 104 `VectorSupport` calls. The fix in the source is still needed.
+- At `-Ob`, the 25.7 change is visible. `trade`, `join` and `least` now compile to NEON instructions, where 25.6.5.1 used none. `flags` still calls `VectorSupport`. Even so, `-Ob` stays far slower than `-O3` and is meant only for quick development builds.
+
+Homebrew 25.6.5.1 remains the baseline. 25.7 is due for release on 26 January 2027.
+
 ## Use
 
 ```c
