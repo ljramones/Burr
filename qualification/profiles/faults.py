@@ -7,7 +7,7 @@ W = pathlib.Path(__file__).resolve().parents[2]
 S, F = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 M = pathlib.Path(os.path.expanduser('~/.cache/expresso-oracle/llama.cpp-1579b0254527/src/models'))
 Q = pathlib.Path(sys.argv[3])
-B = 'src/main/java/org/dynamisengine/burr/'
+B = 'src/main/java/org/dynamisengine/burrtoken/'
 FAULTS = [
     ('GPT-2 digits in threes', B + 'Profile.java', r'| ?\\p{N}+| ?[^', r'| ?\\p{N}{1,3}| ?[^'),
     ('contractions any case (fast)', B + 'PackedEncoder.java', "if (x == 's' || x == 't' || x == 'm' || x == 'd') return p + 2;", "if ((x | 32) == 's' || x == 't' || x == 'm' || x == 'd') return p + 2;"),
@@ -45,7 +45,7 @@ for name, path, old, new in FAULTS:
     subprocess.run(['javac', '--release', '25', '-cp', str(cls), '-d', str(root / 'check'), str(W / 'qualification/profiles/ProfileCheck.java')], check=True, capture_output=True)
     found = []
     for check in CHECKS:
-        args = ['java', '-Xss8m', '--add-modules', 'jdk.incubator.vector', '-cp', f'{cls}:{root / "check"}', 'org.dynamisengine.burr.ProfileCheck', check[0], *map(str, check[1:])]
+        args = ['java', '-Xss8m', '--add-modules', 'jdk.incubator.vector', '-cp', f'{cls}:{root / "check"}', 'org.dynamisengine.burrtoken.ProfileCheck', check[0], *map(str, check[1:])]
         run = subprocess.run(args, cwd=F, capture_output=True, text=True)
         out = run.stdout + run.stderr
         bad = [int(x) for x in re.findall(r'(?:differ|differs)=(\d+)', out)]

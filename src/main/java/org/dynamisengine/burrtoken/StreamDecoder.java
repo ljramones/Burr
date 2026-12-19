@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;

@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 import java.io.*;
 import java.nio.*;
@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
-/** Development check for 0.3.0: Llama 3.1 identity and IDs unchanged; general families against llama.cpp. */
+/** Development check for 1.0.0: Llama 3.1 identity and IDs unchanged; general families against llama.cpp. */
 public final class ProfileCheck {
     public static void main(String[] a) throws Exception {
         List<String> texts = new ArrayList<>();

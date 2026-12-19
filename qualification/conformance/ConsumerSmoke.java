@@ -1,6 +1,6 @@
-import org.dynamisengine.burr.Tokenizer;
-import org.dynamisengine.burr.TokenizerDefinition;
-import org.dynamisengine.burr.conformance.ConformanceSuite;
+import org.dynamisengine.burrtoken.Tokenizer;
+import org.dynamisengine.burrtoken.TokenizerDefinition;
+import org.dynamisengine.burrtoken.conformance.ConformanceSuite;
 
 import java.util.Arrays;
 import java.util.Map;
@@ -25,7 +25,7 @@ public final class ConsumerSmoke {
         }
         var definition = new TokenizerDefinition("gpt2", "llama-bpe", Map.of(), tokens, types, new String[0], 128000, 128009);
         var tokenizer = Tokenizer.prepare(definition);
-        var ids = tokenizer.encode("A!", org.dynamisengine.burr.EncodeOptions.RAW);
+        var ids = tokenizer.encode("A!", org.dynamisengine.burrtoken.EncodeOptions.RAW);
         if (!Arrays.equals(ids, new int[]{128000, 65, 33}) || !tokenizer.decode(ids, false).equals("A!")) {
             throw new AssertionError("Consumer encode/decode failed");
         }

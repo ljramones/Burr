@@ -50,7 +50,7 @@ def build(root, dest, source, opts):
     shutil.copyfile(root / "target" / name, runtime)
     with zipfile.ZipFile(runtime) as jar:
         manifest = jar.read("META-INF/MANIFEST.MF").decode().splitlines()
-    for line in ("Implementation-Version: " + version, "Automatic-Module-Name: org.dynamisengine.burr",
+    for line in ("Implementation-Version: " + version, "Automatic-Module-Name: org.dynamisengine.burrtoken",
                  "Burr-Source-Revision: " + source):
         if line not in manifest:
             raise ValueError("Missing runtime manifest entry " + line)
@@ -71,7 +71,7 @@ def build(root, dest, source, opts):
     suite = dest / (base + "-conformance.jar")
     content = {f.relative_to(classes).as_posix(): f for f in classes.rglob("*.class")}
     content.update({
-        "META-INF/MANIFEST.MF": ("Manifest-Version: 1.0\r\nAutomatic-Module-Name: org.dynamisengine.burr.conformance\r\n"
+        "META-INF/MANIFEST.MF": ("Manifest-Version: 1.0\r\nAutomatic-Module-Name: org.dynamisengine.burrtoken.conformance\r\n"
                                  f"Implementation-Version: {version}\r\nBurr-Source-Revision: {source}\r\n\r\n").encode(),
         "burr-suite/inputs.tsv": inputs, "burr-suite/expected.tsv": q / "conformance/expected.tsv",
         "burr-suite/pieces.sha256": ("\n".join(frozen["token_pieces_sha256"]) + "\n").encode(),

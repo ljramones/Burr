@@ -1,6 +1,6 @@
-import org.dynamisengine.burr.EncodeOptions;
-import org.dynamisengine.burr.Tokenizer;
-import org.dynamisengine.burr.TokenizerDefinition;
+import org.dynamisengine.burrtoken.EncodeOptions;
+import org.dynamisengine.burrtoken.Tokenizer;
+import org.dynamisengine.burrtoken.TokenizerDefinition;
 
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;

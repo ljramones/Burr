@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 /** Machine-readable details on a rejected tokenizer operation. Messages are for diagnosis. */
 public interface TokenizerFailure {

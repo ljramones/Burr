@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 import java.io.DataOutputStream;
 import java.io.IOException;

@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -11,9 +11,9 @@ import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.regex.Pattern;
 
-import static org.dynamisengine.burr.Llama3CharacterClasses.*;
-import static org.dynamisengine.burr.TokenizerFailure.Code.*;
-import static org.dynamisengine.burr.TokenizerFailure.Unit.*;
+import static org.dynamisengine.burrtoken.Llama3CharacterClasses.*;
+import static org.dynamisengine.burrtoken.TokenizerFailure.Code.*;
+import static org.dynamisengine.burrtoken.TokenizerFailure.Unit.*;
 
 /** Immutable CPU tokenizer for byte-level BPE: the qualified Llama 3.1 profile, and the families in
  * {@link TokenizerDefinition} served by the general path.

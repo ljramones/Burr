@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 import jdk.incubator.vector.ByteVector;
 import jdk.incubator.vector.IntVector;

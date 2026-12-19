@@ -2,7 +2,7 @@
 
 BurrToken (formerly Burr) is a standalone Java 25 library that encodes text into token IDs and decodes token IDs back into text. NNJava uses it during training and ExpressoInference during inference, so both produce identical token IDs from the same text, tokenizer definition and options. Every ID matches llama.cpp.
 
-The released version, 0.2.0, supports the Llama 3.1 and Llama 3.2 tokenizer (`gpt2` model, `llama-bpe` pre-tokenizer). This branch is 0.3.0 in development, which adds SmolLM2, GPT-2, Qwen3 and gpt-oss: see [supported tokenizer families](#supported-tokenizer-families). The runtime jar is under 100 KB and needs nothing outside the JDK.
+The released version, 0.2.0, supports the Llama 3.1 and Llama 3.2 tokenizer (`gpt2` model, `llama-bpe` pre-tokenizer). This branch is 1.0.0 in development. It adds SmolLM2, GPT-2, Qwen3 and gpt-oss, and renames the Java package to `org.dynamisengine.burrtoken`: see [supported tokenizer families](#supported-tokenizer-families). The runtime jar is under 100 KB and needs nothing outside the JDK.
 
 ## How BurrToken works
 
@@ -108,11 +108,11 @@ mvn install:install-file -Dfile=burrtoken-0.2.0.jar -DpomFile=burrtoken-0.2.0.po
 </dependency>
 ```
 
-The Java package and module name are still `org.dynamisengine.burr`. Code written for Burr 0.1.0 (`org.dynamisengine:burr:0.1.0`) compiles unchanged: 0.2.0 only adds to the API. Run with `--add-modules jdk.incubator.vector` to use the Vector API path; without it, BurrToken uses its scalar path and returns the same IDs.
+Version 0.2.0 keeps the Java package and module name `org.dynamisengine.burr`, so code written for Burr 0.1.0 (`org.dynamisengine:burr:0.1.0`) compiles unchanged. From 1.0.0 the package and module name are `org.dynamisengine.burrtoken`, and the conformance suite is `org.dynamisengine.burrtoken.conformance`. Moving to 1.0.0 means changing those imports and the artifactId; the API, the token IDs and the tokenizer identity strings (such as `burr.llama31-bpe.v1:…`) stay the same, so a pinned identity still matches. Run with `--add-modules jdk.incubator.vector` to use the Vector API path; without it, BurrToken uses its scalar path and returns the same IDs.
 
 ## Build and verify
 
-Run `./mvnw clean verify` with JDK 25 to build the runtime and run the JUnit 5 tests. Once Maven has cached the build dependencies, `./mvnw -o clean verify` repeats the build offline. The development build produces `target/burrtoken-0.3.0-SNAPSHOT.jar`. Java sources use four spaces and tests use names such as `TokenizerTest.java` under `src/test/java/`. The build has no configured formatter.
+Run `./mvnw clean verify` with JDK 25 to build the runtime and run the JUnit 5 tests. Once Maven has cached the build dependencies, `./mvnw -o clean verify` repeats the build offline. The development build produces `target/burrtoken-1.0.0-SNAPSHOT.jar`. Java sources use four spaces and tests use names such as `TokenizerTest.java` under `src/test/java/`. The build has no configured formatter.
 
 The application supplies the Llama 3.1 tokenizer data (vocabulary and merges from the model's GGUF file). BurrToken encodes text, decodes bytes and streams committed IDs. See the [Java API and usage example](qualification/scalar/README.md), [implementation status](docs/implementation/STATUS.md), [0.2.0 release evidence](qualification/releases/0.2.0/README.md), [0.1.0 release evidence](qualification/releases/0.1.0/README.md) and [portable conformance suite](qualification/conformance/README.md).
 
@@ -126,10 +126,10 @@ not parsed. A file naming any other family is refused by name, never tokenized b
 | Family (`tokenizer.ggml.pre`) | Checked with these model files | Encoder | Since |
 |---|---|---|---|
 | `llama-bpe` | Llama 3.1 8B Instruct, Llama 3.2 1B Instruct | Fast (scalar and vector), qualified | 0.1.0 |
-| `smollm` | SmolLM2 135M | Fast (scalar and vector) | 0.3.0 |
-| `gpt-2` | GPT-2 (llama.cpp's test vocabulary) | Fast (scalar and vector) | 0.3.0 |
-| `qwen2` | Qwen3 0.6B | Reference | 0.3.0 |
-| `gpt-4o` | gpt-oss 20B | Reference | 0.3.0 |
+| `smollm` | SmolLM2 135M | Fast (scalar and vector) | 1.0.0 |
+| `gpt-2` | GPT-2 (llama.cpp's test vocabulary) | Fast (scalar and vector) | 1.0.0 |
+| `qwen2` | Qwen3 0.6B | Reference | 1.0.0 |
+| `gpt-4o` | gpt-oss 20B | Reference | 1.0.0 |
 
 Llama 3.2 has exactly the Llama 3.1 tokenizer and gets the same identity, so 0.1.0 already serves it. The fast encoder
 serves a family only when its own checks at preparation show that it cannot change an ID; other families use the

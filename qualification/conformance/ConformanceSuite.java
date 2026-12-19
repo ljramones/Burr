@@ -1,4 +1,4 @@
-package org.dynamisengine.burr.conformance;
+package org.dynamisengine.burrtoken.conformance;
 
 import java.io.BufferedReader;
 import java.io.IOException;

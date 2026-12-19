@@ -25,9 +25,9 @@ python3 -I corpus.py <warm .docs> <conformance inputs.tsv> all.hex
 ./any $M/ggml-vocab-gpt-2.gguf all.hex 0 > gpt-2-0.ids; ./any $M/ggml-vocab-gpt-2.gguf all.hex 1 > gpt-2-1.ids
 ./dec $M/ggml-vocab-gpt-2.gguf gpt-2-1.ids 0 > gpt-2.dec0; ./dec $M/ggml-vocab-gpt-2.gguf gpt-2-1.ids 1 > gpt-2.dec1
 javac --release 25 -cp ../../target/classes -d cls ProfileCheck.java
-java -Xss8m -cp ../../target/classes:cls org.dynamisengine.burr.ProfileCheck gguf $M/ggml-vocab-gpt-2.gguf all.hex gpt-2-0.ids gpt-2-1.ids
-java -cp ../../target/classes:cls org.dynamisengine.burr.ProfileCheck decode $M/ggml-vocab-gpt-2.gguf gpt-2-1.ids gpt-2.dec0 gpt-2.dec1
-java -Xss8m -cp ../../target/classes:cls org.dynamisengine.burr.ProfileCheck llama <Llama 3.1 definition.bin> all.hex
+java -Xss8m -cp ../../target/classes:cls org.dynamisengine.burrtoken.ProfileCheck gguf $M/ggml-vocab-gpt-2.gguf all.hex gpt-2-0.ids gpt-2-1.ids
+java -cp ../../target/classes:cls org.dynamisengine.burrtoken.ProfileCheck decode $M/ggml-vocab-gpt-2.gguf gpt-2-1.ids gpt-2.dec0 gpt-2.dec1
+java -Xss8m -cp ../../target/classes:cls org.dynamisengine.burrtoken.ProfileCheck llama <Llama 3.1 definition.bin> all.hex
 ```
 
 `gguf` encodes with `skipMissingBytes`, as llama.cpp drops such bytes, and also counts the texts Burr refuses by default.

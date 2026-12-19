@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>org.dynamisengine</groupId>
     <artifactId>burrtoken</artifactId>
-    <version>0.3.0-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
     <name>BurrToken</name>
     <description>Exact Java 25 tokenizer for language models</description>
     <url>https://github.com/ljramones/BurrToken</url>
@@ -59,7 +59,7 @@
                     <archive>
                         <manifest><addDefaultImplementationEntries>true</addDefaultImplementationEntries></manifest>
                         <manifestEntries>
-                            <Automatic-Module-Name>org.dynamisengine.burr</Automatic-Module-Name>
+                            <Automatic-Module-Name>org.dynamisengine.burrtoken</Automatic-Module-Name>
                             <Burr-Source-Revision>${burr.source.revision}</Burr-Source-Revision>
                         </manifestEntries>
                     </archive>

@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 /**
  * A requested BOS is inserted even if the input begins with an explicitly recognized BOS.

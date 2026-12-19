@@ -1,6 +1,6 @@
-import org.dynamisengine.burr.EncodeOptions;
-import org.dynamisengine.burr.Tokenizer;
-import org.dynamisengine.burr.conformance.ConformanceSuite;
+import org.dynamisengine.burrtoken.EncodeOptions;
+import org.dynamisengine.burrtoken.Tokenizer;
+import org.dynamisengine.burrtoken.conformance.ConformanceSuite;
 
 /** Test adapter for the standalone library. EI supplies its own facade to this same suite. */
 record BurrSubject(Tokenizer tokenizer) implements ConformanceSuite.Subject {
@@ -8,11 +8,11 @@ record BurrSubject(Tokenizer tokenizer) implements ConformanceSuite.Subject {
         var definition = ScalarParity.readDefinition(java.nio.file.Path.of(args[0]));
         var subject = new BurrSubject(Tokenizer.prepare(definition, args[1]));
         try {
-            Tokenizer.prepare(definition, org.dynamisengine.burr.TokenizerDefinition.SCHEMA + ":" + "0".repeat(64));
+            Tokenizer.prepare(definition, org.dynamisengine.burrtoken.TokenizerDefinition.SCHEMA + ":" + "0".repeat(64));
             throw new AssertionError("Incompatible definition pin accepted");
         } catch (IllegalArgumentException mismatch) {
-            if (!(mismatch instanceof org.dynamisengine.burr.TokenizerFailure failure)
-                    || failure.code() != org.dynamisengine.burr.TokenizerFailure.Code.IDENTITY_MISMATCH) throw mismatch;
+            if (!(mismatch instanceof org.dynamisengine.burrtoken.TokenizerFailure failure)
+                    || failure.code() != org.dynamisengine.burrtoken.TokenizerFailure.Code.IDENTITY_MISMATCH) throw mismatch;
         }
         System.out.println("Packaged conformance replay: " + ConformanceSuite.verify(subject));
     }

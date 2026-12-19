@@ -1,6 +1,6 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
-import static org.dynamisengine.burr.TokenizerFailure.Code.INCOMPATIBLE_OPTIONS;
+import static org.dynamisengine.burrtoken.TokenizerFailure.Code.INCOMPATIBLE_OPTIONS;
 
 /**
  * An encoder that remembers words between calls, for work that encodes many texts. It returns the same IDs as

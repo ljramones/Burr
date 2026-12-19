@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;

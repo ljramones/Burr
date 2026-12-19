@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -11,8 +11,8 @@ import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.regex.Matcher;
 
-import static org.dynamisengine.burr.TokenizerFailure.Code.*;
-import static org.dynamisengine.burr.TokenizerFailure.Unit.*;
+import static org.dynamisengine.burrtoken.TokenizerFailure.Code.*;
+import static org.dynamisengine.burrtoken.TokenizerFailure.Unit.*;
 
 /**
  * Byte-level BPE for the families in {@link Profile}, copying llama.cpp b12977 (llama-vocab.cpp and unicode.cpp): its

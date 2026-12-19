@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -10,7 +10,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.TreeMap;
-import static org.dynamisengine.burr.TokenizerFailure.Code.*;
+import static org.dynamisengine.burrtoken.TokenizerFailure.Code.*;
 
 /**
  * Caller-supplied model data. Instances snapshot all ordered arrays at construction.

@@ -79,11 +79,18 @@ def qualify(work, model, oracle, jar, engine_cp, suite=None, version=None, revis
     if suite:
         subprocess.run(["java", "-cp", cp, "BurrSubject", work, expected_id], check=True)
     if revision:
-        relative = "src/main/java/org/dynamisengine/burr/Llama3CharacterClasses.java"
+        # Revisions before 1.0.0 keep the source under the old package directory.
         src = work / "Llama3CharacterClasses.java"
-        src.write_bytes(subprocess.check_output(["git", "-C", HERE, "show", revision + ":" + relative]))
+        for package in ("burrtoken", "burr"):
+            shown = subprocess.run(["git", "-C", HERE, "show", f"{revision}:src/main/java/org/dynamisengine/{package}/Llama3CharacterClasses.java"],
+                                   capture_output=True)
+            if shown.returncode == 0:
+                src.write_bytes(shown.stdout)
+                break
+        else:
+            raise SystemExit("No Llama3CharacterClasses.java at " + revision)
     else:
-        src = HERE.parents[1] / "src/main/java/org/dynamisengine/burr/Llama3CharacterClasses.java"
+        src = HERE.parents[1] / "src/main/java/org/dynamisengine/burrtoken/Llama3CharacterClasses.java"
     classifier_failure = check_altered_classifier(work, cp, src, vectors["altered_range"])
     return {"environment": {"java": subprocess.check_output(["java", "--version"], text=True).splitlines()[0],
                             "python": platform.python_version(), "machine": platform.machine()},

@@ -1,4 +1,4 @@
-package org.dynamisengine.burr;
+package org.dynamisengine.burrtoken;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
