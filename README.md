@@ -1,8 +1,8 @@
 # BurrToken
 
-BurrToken (formerly Burr) is a standalone Java 25 library that encodes text into token IDs and decodes token IDs back into text. NNJava uses it during training and ExpressoInference during inference, so both produce identical token IDs from the same text, tokenizer definition and options. Every ID matches llama.cpp.
+BurrToken is a standalone Java 25 tokenizer for training and inference. It gives NNJava and ExpressoInference a common tokenization contract. Version 0.2.0 supports Llama 3.1 and 3.2. Its scalar and Vector API paths reproduce the pinned llama.cpp token IDs on the published conformance cases.
 
-The released version, 0.2.0, supports the Llama 3.1 and Llama 3.2 tokenizer (`gpt2` model, `llama-bpe` pre-tokenizer). This branch is 1.0.0 in development. It adds SmolLM2, GPT-2, Qwen3 and gpt-oss, and renames the Java package to `org.dynamisengine.burrtoken`: see [supported tokenizer families](#supported-tokenizer-families). The runtime jar is under 100 KB and needs nothing outside the JDK.
+BurrToken was called Burr until 18 December 2026. Version 1.0.0 supports the Llama 3.1 and 3.2, SmolLM2, GPT-2, Qwen3 and gpt-oss tokenizers: see [supported tokenizer families](#supported-tokenizer-families). From 1.0.0 the Java package and module name are `org.dynamisengine.burrtoken`. The runtime jar is under 100 KB and needs nothing outside the JDK. Which consumers use which version, and how far each has been checked, is in [release and consumer status](#release-and-consumer-status).
 
 ## How BurrToken works
 
@@ -68,6 +68,8 @@ flowchart TB
 - **Exact, and checked.** Every supported family is compared with llama.cpp, the open-source engine many people use to
   run models on their own machines, number for number on thousands of texts in many scripts. That includes the cases
   where the result surprises: llama.cpp treats some tokens as control markers by their name alone, and BurrToken does too.
+  A portable conformance suite of 665 Llama cases, with every option, ships with each release so that any other
+  implementation can be checked the same way.
 - **Refuses rather than guesses.** An unknown family, broken text, or a byte that a vocabulary cannot write stops with
   an error that says where, never with quietly changed numbers. Dropping such bytes, as llama.cpp does, is an option
   the caller must ask for.
@@ -77,8 +79,8 @@ flowchart TB
 - **Two encoders, one answer.** A plain reference encoder serves every family. A fast encoder looks up whole words
   before merging, remembers words it has seen and merges several words side by side. It finds word boundaries 64 bytes
   at a time with bit operations and Java's Vector API. It is used only where BurrToken has shown, when
-  the tokenizer is prepared, that it cannot change a number. On development text it is more than ten times faster than
-  the reference.
+  the tokenizer is prepared, that it cannot change a number. On new text it is 12 to 15 times faster than Burr 0.1.0's
+  step-by-step encoder.
 - **Small and self-contained.** One jar of under 100 KB, pure Java 25, no native code and no other libraries. The
   vocabulary comes from the model file the caller already has; BurrToken never ships one.
 - **Private by default.** A plain call forgets the text when it returns. An encoder that remembers words to save time
@@ -91,30 +93,30 @@ the [prior-art survey](docs/research/Burr-Tokenization-Prior-Art.md).
 
 ## Install
 
-BurrToken is published as [GitHub releases](https://github.com/ljramones/BurrToken/releases), not on Maven Central. Download `burrtoken-0.2.0-maven.zip` and `SHA256SUMS` from the [v0.2.0 release](https://github.com/ljramones/BurrToken/releases/tag/v0.2.0), then install it into your local Maven repository:
+BurrToken is published as [GitHub releases](https://github.com/ljramones/BurrToken/releases), not on Maven Central. Download `burrtoken-1.0.0-maven.zip` and `SHA256SUMS` from the [v1.0.0 release](https://github.com/ljramones/BurrToken/releases/tag/v1.0.0), then install it into your local Maven repository:
 
 ```sh
 shasum -a 256 -c SHA256SUMS --ignore-missing
-unzip burrtoken-0.2.0-maven.zip
-cd burrtoken-0.2.0/repository/org/dynamisengine/burrtoken/0.2.0
-mvn install:install-file -Dfile=burrtoken-0.2.0.jar -DpomFile=burrtoken-0.2.0.pom
+unzip burrtoken-1.0.0-maven.zip
+cd burrtoken-1.0.0/repository/org/dynamisengine/burrtoken/1.0.0
+mvn install:install-file -Dfile=burrtoken-1.0.0.jar -DpomFile=burrtoken-1.0.0.pom
 ```
 
 ```xml
 <dependency>
     <groupId>org.dynamisengine</groupId>
     <artifactId>burrtoken</artifactId>
-    <version>0.2.0</version>
+    <version>1.0.0</version>
 </dependency>
 ```
 
-Version 0.2.0 keeps the Java package and module name `org.dynamisengine.burr`, so code written for Burr 0.1.0 (`org.dynamisengine:burr:0.1.0`) compiles unchanged. From 1.0.0 the package and module name are `org.dynamisengine.burrtoken`, and the conformance suite is `org.dynamisengine.burrtoken.conformance`. Moving to 1.0.0 means changing those imports and the artifactId; the API, the token IDs and the tokenizer identity strings (such as `burr.llama31-bpe.v1:…`) stay the same, so a pinned identity still matches. Run with `--add-modules jdk.incubator.vector` to use the Vector API path; without it, BurrToken uses its scalar path and returns the same IDs.
+From 1.0.0 the Java package and module name are `org.dynamisengine.burrtoken`, and the conformance suite is `org.dynamisengine.burrtoken.conformance`. Code written for Burr 0.1.0 or BurrToken 0.2.0, which used `org.dynamisengine.burr`, moves by changing its imports (and, from 0.1.0, the artifactId). The API, the token IDs and the tokenizer identity strings (such as `burr.llama31-bpe.v1:…`) are unchanged, so a pinned identity still matches. Run with `--add-modules jdk.incubator.vector` to use the Vector API path; without it, BurrToken uses its scalar path and returns the same IDs.
 
 ## Build and verify
 
-Run `./mvnw clean verify` with JDK 25 to build the runtime and run the JUnit 5 tests. Once Maven has cached the build dependencies, `./mvnw -o clean verify` repeats the build offline. The development build produces `target/burrtoken-1.0.0-SNAPSHOT.jar`. Java sources use four spaces and tests use names such as `TokenizerTest.java` under `src/test/java/`. The build has no configured formatter.
+Run `./mvnw clean verify` with JDK 25 to build the runtime and run the JUnit 5 tests. Once Maven has cached the build dependencies, `./mvnw -o clean verify` repeats the build offline. The build produces `target/burrtoken-1.0.0.jar`. Java sources use four spaces and tests use names such as `TokenizerTest.java` under `src/test/java/`. The build has no configured formatter.
 
-The application supplies the Llama 3.1 tokenizer data (vocabulary and merges from the model's GGUF file). BurrToken encodes text, decodes bytes and streams committed IDs. See the [Java API and usage example](qualification/scalar/README.md), [implementation status](docs/implementation/STATUS.md), [0.2.0 release evidence](qualification/releases/0.2.0/README.md), [0.1.0 release evidence](qualification/releases/0.1.0/README.md) and [portable conformance suite](qualification/conformance/README.md).
+The application supplies the tokenizer data (vocabulary, token types and merges from the model's GGUF file). BurrToken encodes text, decodes bytes and streams committed IDs. See the [Java API and usage example](qualification/scalar/README.md), [implementation status](docs/implementation/STATUS.md), [1.0.0 release evidence](qualification/releases/1.0.0/README.md), [0.2.0 release evidence](qualification/releases/0.2.0/README.md), [0.1.0 release evidence](qualification/releases/0.1.0/README.md) and [portable conformance suite](qualification/conformance/README.md).
 
 ## Supported tokenizer families
 
@@ -138,14 +140,42 @@ reference encoder, which is about a tenth as fast.
 Some vocabularies, such as SmolLM2's, have no token for a few bytes. Text containing one is refused, so training data
 never loses text unnoticed; `EncodeOptions.skipMissingBytes` drops such bytes instead, as llama.cpp does.
 
-Planned: SentencePiece files (Gemma 3, Mistral, Llama 2) and Qwen3.5. See the [roadmap](docs/roadmap/Burr-Roadmap.md).
+Planned: SentencePiece files (Gemma 3, Mistral, Llama 2) and Qwen3.5. See the [roadmap](docs/roadmap/BurrToken-Roadmap.md).
 How each family was checked: [qualification/profiles](qualification/profiles/README.md).
+
+## Release and consumer status
+
+**19 December 2026.** Publishing a release, verifying its download, testing a consumer's adapter and the consumer accepting it are separate steps. This table shows which have happened.
+
+| Version | Published | Download verified | Consumer adapter tests | Consumer acceptance |
+| --- | --- | --- | --- | --- |
+| Burr 0.1.0 | Yes, 18 December ([v0.1.0](https://github.com/ljramones/BurrToken/releases/tag/v0.1.0)) | Yes, byte-identical to the qualified staging | ExpressoInference: Gates A–E passed on the staged bytes, 16 December, including all four live captures | EI 0.4.0 approved it on conditions, two of which are not yet recorded as met. EI 0.4.0 is not yet published |
+| BurrToken 1.0.0 | 19 December ([v1.0.0](https://github.com/ljramones/BurrToken/releases/tag/v1.0.0)) | Recorded in the [release evidence](qualification/releases/1.0.0/README.md) | None yet | None yet. EI moves to 1.0.0 when its Phase 5 opens, changing its imports and artifactId |
+| BurrToken 0.2.0 | Yes, 18 December ([v0.2.0](https://github.com/ljramones/BurrToken/releases/tag/v0.2.0)) | Yes, and installed into an empty Maven repository | None yet | None yet. Superseded by 1.0.0 |
+
+NNJava does not use BurrToken yet. Its adoption (roadmap T4) needs a named training workload and has not been qualified. Details: [implementation status](docs/implementation/STATUS.md).
 
 ## Speed
 
-`Tokenizer.encode` uses the packed encoder by default and forgets everything when it returns. `newEncoder()` gives an encoder that remembers the words it has seen, which pays off when the same text comes back, as with a chat prompt that grows each turn. See [choosing an encoder](qualification/scalar/README.md#choosing-an-encoder). The [research note](docs/research/Burr-Packed-Encoder.md) explains how the encoder works and credits the projects whose ideas it uses.
+`Tokenizer.encode` uses the packed encoder by default and forgets everything when it returns. `newEncoder()` gives an encoder that remembers the words it has seen until `clear()`, which pays off when the same text comes back, as with a chat prompt that grows each turn. Keep one per session. `newEncoder(WordTable)` shares remembered words between encoders within one trusted job, such as preparing a training corpus; never share one between users. See [choosing an encoder](qualification/scalar/README.md#choosing-an-encoder). The [research note](docs/research/Burr-Packed-Encoder.md) explains how the encoder works and credits the projects whose ideas it uses.
 
-Scored benchmark of the released classes, night of 17 December 2026, Apple M4 Max, one thread. Each prompt of 4,096 or 32,768 tokens was encoded repeatedly. Times are per encode; noise between identical builds was 0.5% at 4K and 0.7% at 32K, and every result below is clear of it.
+Scored benchmarks, Apple M4 Max, one thread. They timed the classes released as 0.2.0. Version 1.0.0 runs the same Llama encoder: an unscored side-by-side check on 19 December, on the same new-text documents, found it no slower than 0.2.0 on either path.
+
+**New text** (night of 18 December). Each request encodes a different document of about 4,096 or 32,768 tokens that no encoder had seen before, which is what training data and real prompts look like. Noise between identical builds was up to 5.6% at 4K and 3.2% at 32K, and every comparison below is clear of it.
+
+| Comparison, new text | 4K documents | 32K documents |
+|---|---|---|
+| BurrToken (`encode`) vs llama.cpp | 57 µs vs 658 µs: **11.5× faster** | 403 µs vs 5.17 ms: **12.8× faster** |
+| BurrToken vs Burr 0.1.0 | 58 µs vs 704 µs: **12.1× faster** | 406 µs vs 6.30 ms: **15.5× faster** |
+| Vector API vs scalar path | 61 µs vs 65 µs: 6.1% faster | 410 µs vs 451 µs: 9.4% faster |
+| Remembering words (`newEncoder`) vs not | 47 µs vs 57 µs: 16.8% faster | 351 µs vs 422 µs: 16.8% faster |
+| Remembering vs Hugging Face Tokenizers | 46 µs vs 68 µs: 32.6% faster | 362 µs vs 575 µs: 37.1% faster |
+| Remembering vs Gigatoken | 47 µs vs 39 µs: takes 20% longer | 348 µs vs 314 µs: takes 11% longer |
+| Remembering vs tuetoken | 47 µs vs 32 µs: takes 44% longer | 351 µs vs 259 µs: takes 36% longer |
+
+Every encoder returned exactly the same IDs. Times in different rows come from different paired comparisons, so they differ slightly.
+
+**Repeated prompt** (night of 17 December). These results are for a repeated prompt: each prompt of 4,096 or 32,768 tokens was encoded again and again. The shared word table was not part of this run. Times are per encode; noise between identical builds was 0.5% at 4K and 0.7% at 32K, and every result below is clear of it.
 
 | Encoder | 4K prompt | 32K prompt |
 |---|---:|---:|
@@ -160,7 +190,7 @@ Scored benchmark of the released classes, night of 17 December 2026, Apple M4 Ma
 
 BurrToken's default encoder is 12.5 times faster than llama.cpp at 4K and 20.6 times at 32K, and 17.6 and 21.9 times faster than Burr 0.1.0. Remembering words, it is 2.7 to 2.8 times faster than Hugging Face Tokenizers, which also remembers words. Gigatoken and tuetoken, which remember words too, are still faster: BurrToken takes 13 to 20% longer than Gigatoken and 36 to 46% longer than tuetoken. All of these returned exactly the same IDs.
 
-Encoding new text that the encoder has not seen is the harder test. That half of the benchmark was stopped by macOS background indexing and has not yet been measured for this release; it will be added when it has.
+Repeated text flatters encoders that remember words, so the new-text results are the ones to expect on real workloads. The development trials in the [research note](docs/research/Burr-Packed-Encoder.md) are not scored results.
 
 [Benchmark method](docs/evaluation/Burr-M4-Benchmark-Process.md)
 
@@ -174,7 +204,12 @@ The design proposal (0.1, 16 December 2026) describes Burr’s architecture, its
 
 ## Project roadmap
 
-The roadmap (proposal 0.1, 16 December 2026) sets out the milestones for releasing Burr and the checks ExpressoInference must pass before entering phase 5b-1. Read the [current roadmap](docs/roadmap/Burr-Roadmap.md), the [original proposal PDF](docs/roadmap/Burr-Roadmap.pdf), or the [EI Phase 5x handoff](docs/roadmap/EI-5x-handoff.md).
+The [current roadmap](docs/roadmap/BurrToken-Roadmap.md) (updated 19 December 2026) shows each stage's owner, dependencies, status and evidence, and adds T8, native compilation. The [16 December proposal](docs/roadmap/Burr-Roadmap.md) ([PDF](docs/roadmap/Burr-Roadmap.pdf)) is the historical baseline. It holds the detailed criteria for T0–T7 and the checks ExpressoInference must pass before phase 5b-1. See also the [EI Phase 5x handoff](docs/roadmap/EI-5x-handoff.md).
+
+Next: 1.1.0 adds encoding directly from UTF-8 bytes (`encodeUtf8`), for callers that start with bytes, such as files, network requests and native bindings. A scored benchmark on 19 December found it 16% faster than converting to a String first on 32K documents, with half the allocation.
+
+Work in development, not released:
+- [`feature/native`](https://github.com/ljramones/BurrToken/tree/feature/native) is T8: a native library built with GraalVM Native Image, a C interface and examples in C, C++, Python, Go and Rust. It is built and checked only on Apple-silicon Macs so far.
 
 ## Licence
 
